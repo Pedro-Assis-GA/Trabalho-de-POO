@@ -58,6 +58,15 @@ export interface RegistroRemocao {
     idFuncionario: number; nomeFuncionario: string; dataHora: string;
 }
 
+export interface PermissaoModuloDetalhe {
+    modulo: ModuloSistema;
+    nome: string;
+    aba: string;
+    permitido: boolean;
+    origem: "Gerente" | "Cargo" | "Individual" | "Sem acesso";
+    descricaoAcoes: string;
+}
+
 export class GerenciadorSistema {
     private categorias: Categoria[] = [];
     private cargos: Cargo[] = [];
@@ -152,6 +161,91 @@ export class GerenciadorSistema {
         this.funcionarioLogado = func;
         this.notificar("FUNCIONARIO_ALTERADO", func);
         return func;
+    }
+
+    public autenticarPorCredencial(identificador: string, senha: string): Funcionario {
+        this.verificarConcorrencia();
+        const bruto = identificador.trim();
+        if (!bruto) {
+            throw new Error("Informe o CPF ou identificador do funcionário.");
+        }
+        if (!senha) {
+            throw new Error("Informe a senha de acesso.");
+        }
+        const normalizado = Documento.normalizar(bruto).toLowerCase();
+        const lower = bruto.toLowerCase();
+        const func = this.funcionarios.find((f) => {
+            const cpfBruto = f.getCpfFuncionario().trim().toLowerCase();
+            const cpfNorm = Documento.normalizar(f.getCpfFuncionario()).toLowerCase();
+            return (
+                cpfBruto === lower ||
+                cpfNorm === normalizado ||
+                String(f.getIdFuncionario()) === bruto
+            );
+        });
+        if (!func) {
+            throw new Error("Funcionário não encontrado para o CPF/identificador informado.");
+        }
+        if (!func.autenticar(senha)) {
+            throw new Error("Senha incorreta. Confira suas credenciais e tente novamente.");
+        }
+        this.funcionarioLogado = func;
+        this.notificar("FUNCIONARIO_AUTENTICADO", func);
+        return func;
+    }
+
+    public encerrarSessaoUsuario(): void {
+        this.funcionarioLogado = null;
+        for (const obs of this.observadores) {
+            obs.atualizar("FUNCIONARIO_DESLOGADO");
+        }
+    }
+
+    public obterResumoPermissoes(funcionario: Funcionario | null = this.funcionarioLogado): PermissaoModuloDetalhe[] {
+        const definicoes: Array<{ modulo: ModuloSistema; nome: string; aba: string; descricaoAcoes: string }> = [
+            {
+                modulo: ModuloSistema.CAIXA,
+                nome: "Frente de Caixa (PDV)",
+                aba: "pdv",
+                descricaoAcoes: "Abrir e fechar sessões de caixa, lançar vendas, receber pagamentos e cadastrar clientes."
+            },
+            {
+                modulo: ModuloSistema.ESTOQUE,
+                nome: "Estoque & Produtos",
+                aba: "estoque",
+                descricaoAcoes: "Cadastrar produtos/categorias, movimentações manuais, corrigir validade e remover itens zerados."
+            },
+            {
+                modulo: ModuloSistema.COMPRAS,
+                nome: "Compras & Fornecedores",
+                aba: "compras",
+                descricaoAcoes: "Cadastrar/remover fornecedores e registrar compras de reposição com entrada automática."
+            },
+            {
+                modulo: ModuloSistema.EQUIPE,
+                nome: "Funcionários & Cargos",
+                aba: "equipe",
+                descricaoAcoes: "Cadastrar cargos e funcionários, consultar rastreabilidade e (para Gerente) gerir autorizações."
+            }
+        ];
+
+        return definicoes.map((def) => {
+            if (!funcionario) {
+                return { ...def, permitido: false, origem: "Sem acesso" };
+            }
+            const origem: PermissaoModuloDetalhe["origem"] = funcionario.ehGerente()
+                ? "Gerente"
+                : funcionario.getCargo().permite(def.modulo)
+                ? "Cargo"
+                : funcionario.temAutorizacaoModulo(def.modulo)
+                ? "Individual"
+                : "Sem acesso";
+            return {
+                ...def,
+                permitido: origem !== "Sem acesso",
+                origem
+            };
+        });
     }
 
     public getFuncionarioLogado(): Funcionario | null {
@@ -819,7 +913,7 @@ export class GerenciadorSistema {
 
         // A demonstração usa identificadores não numéricos e nenhum contato real.
         // Os identificadores de exemplo não passam pelas validações de cadastros novos.
-        const senhaDemo = () => globalThis.crypto?.randomUUID?.() ?? "";
+        const senhaDemo = () => "1234";
         const funcGerente = new Funcionario(
             1,
             "DEMO-FUNC-01",
@@ -1126,7 +1220,7 @@ export class GerenciadorSistema {
                         f.idFuncionario,
                         f.cpfFuncionario,
                         f.nomeFuncionario,
-                        f.senha,
+                        (/^DEMO-FUNC-0[123]$/i.test(String(f.cpfFuncionario || "").trim()) && (!f.senha || (typeof f.senha === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(f.senha)))) ? "1234" : f.senha,
                         f.dataAdmissao,
                         this.buscarCargoPorId(f.idCargo),
                         f.telefones,

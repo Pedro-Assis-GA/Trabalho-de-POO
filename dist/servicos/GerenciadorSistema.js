@@ -90,6 +90,85 @@ export class GerenciadorSistema {
         this.notificar("FUNCIONARIO_ALTERADO", func);
         return func;
     }
+    autenticarPorCredencial(identificador, senha) {
+        this.verificarConcorrencia();
+        const bruto = identificador.trim();
+        if (!bruto) {
+            throw new Error("Informe o CPF ou identificador do funcionário.");
+        }
+        if (!senha) {
+            throw new Error("Informe a senha de acesso.");
+        }
+        const normalizado = Documento.normalizar(bruto).toLowerCase();
+        const lower = bruto.toLowerCase();
+        const func = this.funcionarios.find((f) => {
+            const cpfBruto = f.getCpfFuncionario().trim().toLowerCase();
+            const cpfNorm = Documento.normalizar(f.getCpfFuncionario()).toLowerCase();
+            return (cpfBruto === lower ||
+                cpfNorm === normalizado ||
+                String(f.getIdFuncionario()) === bruto);
+        });
+        if (!func) {
+            throw new Error("Funcionário não encontrado para o CPF/identificador informado.");
+        }
+        if (!func.autenticar(senha)) {
+            throw new Error("Senha incorreta. Confira suas credenciais e tente novamente.");
+        }
+        this.funcionarioLogado = func;
+        this.notificar("FUNCIONARIO_AUTENTICADO", func);
+        return func;
+    }
+    encerrarSessaoUsuario() {
+        this.funcionarioLogado = null;
+        for (const obs of this.observadores) {
+            obs.atualizar("FUNCIONARIO_DESLOGADO");
+        }
+    }
+    obterResumoPermissoes(funcionario = this.funcionarioLogado) {
+        const definicoes = [
+            {
+                modulo: ModuloSistema.CAIXA,
+                nome: "Frente de Caixa (PDV)",
+                aba: "pdv",
+                descricaoAcoes: "Abrir e fechar sessões de caixa, lançar vendas, receber pagamentos e cadastrar clientes."
+            },
+            {
+                modulo: ModuloSistema.ESTOQUE,
+                nome: "Estoque & Produtos",
+                aba: "estoque",
+                descricaoAcoes: "Cadastrar produtos/categorias, movimentações manuais, corrigir validade e remover itens zerados."
+            },
+            {
+                modulo: ModuloSistema.COMPRAS,
+                nome: "Compras & Fornecedores",
+                aba: "compras",
+                descricaoAcoes: "Cadastrar/remover fornecedores e registrar compras de reposição com entrada automática."
+            },
+            {
+                modulo: ModuloSistema.EQUIPE,
+                nome: "Funcionários & Cargos",
+                aba: "equipe",
+                descricaoAcoes: "Cadastrar cargos e funcionários, consultar rastreabilidade e (para Gerente) gerir autorizações."
+            }
+        ];
+        return definicoes.map((def) => {
+            if (!funcionario) {
+                return { ...def, permitido: false, origem: "Sem acesso" };
+            }
+            const origem = funcionario.ehGerente()
+                ? "Gerente"
+                : funcionario.getCargo().permite(def.modulo)
+                    ? "Cargo"
+                    : funcionario.temAutorizacaoModulo(def.modulo)
+                        ? "Individual"
+                        : "Sem acesso";
+            return {
+                ...def,
+                permitido: origem !== "Sem acesso",
+                origem
+            };
+        });
+    }
     getFuncionarioLogado() {
         return this.funcionarioLogado;
     }
@@ -600,7 +679,7 @@ export class GerenciadorSistema {
         this.cargos.push(cargoGerente, cargoCaixa, cargoEstoquista);
         // A demonstração usa identificadores não numéricos e nenhum contato real.
         // Os identificadores de exemplo não passam pelas validações de cadastros novos.
-        const senhaDemo = () => globalThis.crypto?.randomUUID?.() ?? "";
+        const senhaDemo = () => "1234";
         const funcGerente = new Funcionario(1, "DEMO-FUNC-01", "Gerente Demo", senhaDemo(), "2025-02-10", cargoGerente, [], "historico");
         const funcCaixa = new Funcionario(2, "DEMO-FUNC-02", "Operadora Demo", senhaDemo(), "2025-03-15", cargoCaixa, [], "historico");
         const funcEstoquista = new Funcionario(3, "DEMO-FUNC-03", "Estoquista Demo", senhaDemo(), "2025-04-01", cargoEstoquista, [], "historico");
@@ -779,7 +858,7 @@ export class GerenciadorSistema {
             const dados = JSON.parse(bruto);
             this.categorias = dados.categorias.map((c) => new Categoria(c.idCategoria, c.nomeCategoria));
             this.cargos = dados.cargos.map((c) => new Cargo(c.idCargo, c.nomeCargo, c.salarioBase, Object.prototype.hasOwnProperty.call(c, "permissoes") ? c.permissoes : Cargo.permissoesLegadas(c.nomeCargo)));
-            this.funcionarios = dados.funcionarios.map((f) => new Funcionario(f.idFuncionario, f.cpfFuncionario, f.nomeFuncionario, f.senha, f.dataAdmissao, this.buscarCargoPorId(f.idCargo), f.telefones, "historico", f.autorizadoNoCaixa ?? false, Object.prototype.hasOwnProperty.call(f, "autorizacoesIndividuais") ? f.autorizacoesIndividuais : undefined));
+            this.funcionarios = dados.funcionarios.map((f) => new Funcionario(f.idFuncionario, f.cpfFuncionario, f.nomeFuncionario, (/^DEMO-FUNC-0[123]$/i.test(String(f.cpfFuncionario || "").trim()) && (!f.senha || (typeof f.senha === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(f.senha)))) ? "1234" : f.senha, f.dataAdmissao, this.buscarCargoPorId(f.idCargo), f.telefones, "historico", f.autorizadoNoCaixa ?? false, Object.prototype.hasOwnProperty.call(f, "autorizacoesIndividuais") ? f.autorizacoesIndividuais : undefined));
             this.funcionarioLogado = this.funcionarios.find(f => f.getIdFuncionario() === dados.funcionarioAtivoId) || this.funcionarios[0] || null;
             this.fornecedores = dados.fornecedores.map((f) => new Fornecedor(f.idFornecedor, f.cnpj, f.razaoSocial, f.email, f.telefones, "historico", f.ativo ?? true));
             this.produtos = dados.produtos.map((p) => new Produto(p.codigoBarras, p.descricaoProduto, p.precoVenda, p.custoProduto, p.unidadeMedida, p.qtdEstoque, p.estoqueMinimo, this.buscarCategoriaPorId(p.idCategoria), p.dataValidade, (p.idsFornecedores || []).map((id) => this.buscarFornecedorPorId(id)), p.ativo ?? true));

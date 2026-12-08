@@ -2,7 +2,7 @@ import { GerenciadorSistema } from "./servicos/GerenciadorSistema.js";
 import { ControladorInterface } from "./ui/ControladorInterface.js";
 function iniciarAplicacao() {
     const sistema = new GerenciadorSistema(true);
-    const controlador = new ControladorInterface(sistema);
+    const controlador = new ControladorInterface(sistema, { exigirLoginInicial: true });
     controlador.inicializar();
 }
 if (typeof document !== "undefined") {

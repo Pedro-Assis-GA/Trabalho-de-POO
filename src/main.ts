@@ -3,7 +3,7 @@ import { ControladorInterface } from "./ui/ControladorInterface.js";
 
 function iniciarAplicacao(): void {
     const sistema = new GerenciadorSistema(true);
-    const controlador = new ControladorInterface(sistema);
+    const controlador = new ControladorInterface(sistema, { exigirLoginInicial: true });
     controlador.inicializar();
 }
 

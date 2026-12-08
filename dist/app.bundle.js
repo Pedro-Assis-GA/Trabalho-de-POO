@@ -1028,6 +1028,85 @@ class GerenciadorSistema {
         this.notificar("FUNCIONARIO_ALTERADO", func);
         return func;
     }
+    autenticarPorCredencial(identificador, senha) {
+        this.verificarConcorrencia();
+        const bruto = identificador.trim();
+        if (!bruto) {
+            throw new Error("Informe o CPF ou identificador do funcionário.");
+        }
+        if (!senha) {
+            throw new Error("Informe a senha de acesso.");
+        }
+        const normalizado = Documento.normalizar(bruto).toLowerCase();
+        const lower = bruto.toLowerCase();
+        const func = this.funcionarios.find((f) => {
+            const cpfBruto = f.getCpfFuncionario().trim().toLowerCase();
+            const cpfNorm = Documento.normalizar(f.getCpfFuncionario()).toLowerCase();
+            return (cpfBruto === lower ||
+                cpfNorm === normalizado ||
+                String(f.getIdFuncionario()) === bruto);
+        });
+        if (!func) {
+            throw new Error("Funcionário não encontrado para o CPF/identificador informado.");
+        }
+        if (!func.autenticar(senha)) {
+            throw new Error("Senha incorreta. Confira suas credenciais e tente novamente.");
+        }
+        this.funcionarioLogado = func;
+        this.notificar("FUNCIONARIO_AUTENTICADO", func);
+        return func;
+    }
+    encerrarSessaoUsuario() {
+        this.funcionarioLogado = null;
+        for (const obs of this.observadores) {
+            obs.atualizar("FUNCIONARIO_DESLOGADO");
+        }
+    }
+    obterResumoPermissoes(funcionario = this.funcionarioLogado) {
+        const definicoes = [
+            {
+                modulo: ModuloSistema.CAIXA,
+                nome: "Frente de Caixa (PDV)",
+                aba: "pdv",
+                descricaoAcoes: "Abrir e fechar sessões de caixa, lançar vendas, receber pagamentos e cadastrar clientes."
+            },
+            {
+                modulo: ModuloSistema.ESTOQUE,
+                nome: "Estoque & Produtos",
+                aba: "estoque",
+                descricaoAcoes: "Cadastrar produtos/categorias, movimentações manuais, corrigir validade e remover itens zerados."
+            },
+            {
+                modulo: ModuloSistema.COMPRAS,
+                nome: "Compras & Fornecedores",
+                aba: "compras",
+                descricaoAcoes: "Cadastrar/remover fornecedores e registrar compras de reposição com entrada automática."
+            },
+            {
+                modulo: ModuloSistema.EQUIPE,
+                nome: "Funcionários & Cargos",
+                aba: "equipe",
+                descricaoAcoes: "Cadastrar cargos e funcionários, consultar rastreabilidade e (para Gerente) gerir autorizações."
+            }
+        ];
+        return definicoes.map((def) => {
+            if (!funcionario) {
+                return { ...def, permitido: false, origem: "Sem acesso" };
+            }
+            const origem = funcionario.ehGerente()
+                ? "Gerente"
+                : funcionario.getCargo().permite(def.modulo)
+                    ? "Cargo"
+                    : funcionario.temAutorizacaoModulo(def.modulo)
+                        ? "Individual"
+                        : "Sem acesso";
+            return {
+                ...def,
+                permitido: origem !== "Sem acesso",
+                origem
+            };
+        });
+    }
     getFuncionarioLogado() {
         return this.funcionarioLogado;
     }
@@ -1538,7 +1617,7 @@ class GerenciadorSistema {
         this.cargos.push(cargoGerente, cargoCaixa, cargoEstoquista);
         // A demonstração usa identificadores não numéricos e nenhum contato real.
         // Os identificadores de exemplo não passam pelas validações de cadastros novos.
-        const senhaDemo = () => globalThis.crypto?.randomUUID?.() ?? "";
+        const senhaDemo = () => "1234";
         const funcGerente = new Funcionario(1, "DEMO-FUNC-01", "Gerente Demo", senhaDemo(), "2025-02-10", cargoGerente, [], "historico");
         const funcCaixa = new Funcionario(2, "DEMO-FUNC-02", "Operadora Demo", senhaDemo(), "2025-03-15", cargoCaixa, [], "historico");
         const funcEstoquista = new Funcionario(3, "DEMO-FUNC-03", "Estoquista Demo", senhaDemo(), "2025-04-01", cargoEstoquista, [], "historico");
@@ -1717,7 +1796,7 @@ class GerenciadorSistema {
             const dados = JSON.parse(bruto);
             this.categorias = dados.categorias.map((c) => new Categoria(c.idCategoria, c.nomeCategoria));
             this.cargos = dados.cargos.map((c) => new Cargo(c.idCargo, c.nomeCargo, c.salarioBase, Object.prototype.hasOwnProperty.call(c, "permissoes") ? c.permissoes : Cargo.permissoesLegadas(c.nomeCargo)));
-            this.funcionarios = dados.funcionarios.map((f) => new Funcionario(f.idFuncionario, f.cpfFuncionario, f.nomeFuncionario, f.senha, f.dataAdmissao, this.buscarCargoPorId(f.idCargo), f.telefones, "historico", f.autorizadoNoCaixa ?? false, Object.prototype.hasOwnProperty.call(f, "autorizacoesIndividuais") ? f.autorizacoesIndividuais : undefined));
+            this.funcionarios = dados.funcionarios.map((f) => new Funcionario(f.idFuncionario, f.cpfFuncionario, f.nomeFuncionario, (/^DEMO-FUNC-0[123]$/i.test(String(f.cpfFuncionario || "").trim()) && (!f.senha || (typeof f.senha === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(f.senha)))) ? "1234" : f.senha, f.dataAdmissao, this.buscarCargoPorId(f.idCargo), f.telefones, "historico", f.autorizadoNoCaixa ?? false, Object.prototype.hasOwnProperty.call(f, "autorizacoesIndividuais") ? f.autorizacoesIndividuais : undefined));
             this.funcionarioLogado = this.funcionarios.find(f => f.getIdFuncionario() === dados.funcionarioAtivoId) || this.funcionarios[0] || null;
             this.fornecedores = dados.fornecedores.map((f) => new Fornecedor(f.idFornecedor, f.cnpj, f.razaoSocial, f.email, f.telefones, "historico", f.ativo ?? true));
             this.produtos = dados.produtos.map((p) => new Produto(p.codigoBarras, p.descricaoProduto, p.precoVenda, p.custoProduto, p.unidadeMedida, p.qtdEstoque, p.estoqueMinimo, this.buscarCategoriaPorId(p.idCategoria), p.dataValidade, (p.idsFornecedores || []).map((id) => this.buscarFornecedorPorId(id)), p.ativo ?? true));
@@ -1801,7 +1880,7 @@ class ControladorInterface {
             "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
         }[caractere]));
     }
-    constructor(sistema) {
+    constructor(sistema, opcoes) {
         this.nomesModulos = { CAIXA: "Caixa", ESTOQUE: "Estoque", COMPRAS: "Compras", EQUIPE: "Equipe" };
         this.carrinhoVenda = [];
         this.pagamentosVenda = [];
@@ -1811,12 +1890,18 @@ class ControladorInterface {
         this.filtroProdutos = "todos";
         this.abaAtual = "dashboard";
         this.contextoCarrinho = null;
+        this.chaveSessaoLogin = "sistema_comercio_login_ativo_v1";
         this.sistema = sistema;
+        this.exigirLoginInicial = !!opcoes?.exigirLoginInicial;
         this.sistema.adicionarObservador(this);
     }
     inicializar() {
         if (typeof document === "undefined")
             return;
+        if (this.exigirLoginInicial && !this.sessaoLoginNavegadorAtiva()) {
+            this.sistema.encerrarSessaoUsuario();
+        }
+        this.configurarEventosLogin();
         this.configurarNavegacaoAbas();
         this.configurarEventosTopo();
         this.configurarEventosPDV();
@@ -1824,6 +1909,104 @@ class ControladorInterface {
         this.configurarEventosCompras();
         this.configurarEventosEquipe();
         this.renderizarTudo();
+    }
+    sessaoLoginNavegadorAtiva() {
+        try {
+            return typeof globalThis !== "undefined" &&
+                "sessionStorage" in globalThis &&
+                globalThis.sessionStorage.getItem(this.chaveSessaoLogin) === "1";
+        }
+        catch {
+            return false;
+        }
+    }
+    definirSessaoLoginNavegador(ativa) {
+        try {
+            if (typeof globalThis !== "undefined" && "sessionStorage" in globalThis) {
+                if (ativa)
+                    globalThis.sessionStorage.setItem(this.chaveSessaoLogin, "1");
+                else
+                    globalThis.sessionStorage.removeItem(this.chaveSessaoLogin);
+            }
+        }
+        catch {
+            // Ignora em ambientes sem sessionStorage
+        }
+    }
+    configurarEventosLogin() {
+        const formLogin = document.getElementById("form-login");
+        formLogin?.addEventListener("submit", (ev) => {
+            ev.preventDefault();
+            const erroEl = document.getElementById("login-erro");
+            try {
+                const inputId = document.getElementById("login-identificador");
+                const inputSenha = document.getElementById("login-senha");
+                const func = this.sistema.autenticarPorCredencial(inputId.value, inputSenha.value);
+                this.definirSessaoLoginNavegador(true);
+                this.carrinhoVenda = [];
+                this.pagamentosVenda = [];
+                this.abaAtual = "dashboard";
+                inputSenha.value = "";
+                if (erroEl) {
+                    erroEl.hidden = true;
+                    erroEl.textContent = "";
+                }
+                this.renderizarTudo();
+                this.exibirNotificacao(`Bem-vindo(a), ${func.getNomeFuncionario()} (${func.getCargo().getNomeCargo()})!`);
+            }
+            catch (e) {
+                if (erroEl) {
+                    erroEl.textContent = e.message;
+                    erroEl.hidden = false;
+                }
+            }
+        });
+        const btnToggleSenha = document.getElementById("btn-toggle-senha-login");
+        btnToggleSenha?.addEventListener("click", () => {
+            const inputSenha = document.getElementById("login-senha");
+            if (!inputSenha)
+                return;
+            const mostrar = inputSenha.type === "password";
+            inputSenha.type = mostrar ? "text" : "password";
+            btnToggleSenha.textContent = mostrar ? "Ocultar" : "Mostrar";
+        });
+        document.querySelectorAll?.(".demo-profile-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const inputId = document.getElementById("login-identificador");
+                const inputSenha = document.getElementById("login-senha");
+                const erroEl = document.getElementById("login-erro");
+                if (inputId)
+                    inputId.value = btn.dataset.demoLogin || "";
+                if (inputSenha)
+                    inputSenha.value = btn.dataset.demoPass || "";
+                if (erroEl) {
+                    erroEl.hidden = true;
+                    erroEl.textContent = "";
+                }
+                document.getElementById("btn-entrar-login")?.focus();
+            });
+        });
+        document.getElementById("btn-sair-sistema")?.addEventListener("click", () => {
+            this.carrinhoVenda = [];
+            this.pagamentosVenda = [];
+            this.itensNovaCompra = [];
+            this.abaAtual = "dashboard";
+            this.definirSessaoLoginNavegador(false);
+            this.sistema.encerrarSessaoUsuario();
+            this.renderizarTudo();
+        });
+        document.getElementById("tab-dashboard")?.addEventListener("click", (ev) => {
+            const alvo = ev.target?.closest?.("button[data-ir-aba]");
+            if (!alvo?.dataset.irAba)
+                return;
+            const aba = alvo.dataset.irAba;
+            if (!this.podeAcessarAba(aba)) {
+                this.exibirNotificacao("Você não tem autorização para acessar este módulo.", "erro");
+                return;
+            }
+            this.abaAtual = aba;
+            this.renderizarNavegacao();
+        });
     }
     atualizar(_evento, _dados) {
         if (typeof document === "undefined")
@@ -1868,10 +2051,22 @@ class ControladorInterface {
         });
     }
     podeAcessarAba(aba) {
+        const logado = this.sistema.getFuncionarioLogado();
+        if (!logado)
+            return false;
         if (aba === "dashboard")
             return true;
         const modulos = { pdv: ModuloSistema.CAIXA, estoque: ModuloSistema.ESTOQUE, compras: ModuloSistema.COMPRAS, equipe: ModuloSistema.EQUIPE };
-        return !!modulos[aba] && !!this.sistema.getFuncionarioLogado()?.temAcessoModulo(modulos[aba]);
+        return !!modulos[aba] && logado.temAcessoModulo(modulos[aba]);
+    }
+    renderizarEstadoLogin() {
+        const logado = this.sistema.getFuncionarioLogado();
+        const telaLogin = document.getElementById("tela-login");
+        const appShell = document.getElementById("app-shell");
+        if (telaLogin)
+            telaLogin.hidden = !!logado;
+        if (appShell)
+            appShell.hidden = !logado;
     }
     renderizarNavegacao() {
         if (!this.podeAcessarAba(this.abaAtual))
@@ -2388,6 +2583,7 @@ class ControladorInterface {
     }
     // ==================== RENDERIZAÇÃO COMPLETA ====================
     renderizarTudo() {
+        this.renderizarEstadoLogin();
         this.renderizarNavegacao();
         const aviso = document.getElementById("aviso-persistencia");
         if (aviso) {
@@ -2425,26 +2621,187 @@ class ControladorInterface {
             }
         }
     }
+    obterTipoPainel(func) {
+        if (!func)
+            return "COLABORADOR";
+        if (func.ehGerente())
+            return "GERENTE";
+        const podeCaixa = func.temAcessoModulo(ModuloSistema.CAIXA);
+        const podeEstoque = func.temAcessoModulo(ModuloSistema.ESTOQUE);
+        const podeCompras = func.temAcessoModulo(ModuloSistema.COMPRAS);
+        if (podeCaixa && !podeEstoque && !podeCompras)
+            return "CAIXA";
+        if ((podeEstoque || podeCompras) && !podeCaixa)
+            return "ESTOQUISTA";
+        return "COLABORADOR";
+    }
+    obterIniciais(nome) {
+        const partes = nome.trim().split(/\s+/).filter(Boolean);
+        if (partes.length === 0)
+            return "--";
+        if (partes.length === 1)
+            return partes[0].slice(0, 2).toUpperCase();
+        return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+    }
     renderizarTopo() {
         const selectOperador = document.getElementById("select-operador-ativo");
         const badgeCargo = document.getElementById("badge-cargo-operador");
-        if (!selectOperador)
-            return;
         const funcionarios = this.sistema.listarFuncionarios();
         const logado = this.sistema.getFuncionarioLogado();
-        selectOperador.innerHTML = funcionarios
-            .map((f) => `<option value="${f.getIdFuncionario()}" ${logado?.getIdFuncionario() === f.getIdFuncionario() ? "selected" : ""}>${this.escaparHTML(f.getNomeFuncionario())} (ID #${f.getIdFuncionario()})</option>`)
-            .join("");
-        if (badgeCargo && logado) {
+        if (selectOperador) {
+            selectOperador.innerHTML = funcionarios
+                .map((f) => `<option value="${f.getIdFuncionario()}" ${logado?.getIdFuncionario() === f.getIdFuncionario() ? "selected" : ""}>${this.escaparHTML(f.getNomeFuncionario())} (ID #${f.getIdFuncionario()})</option>`)
+                .join("");
+        }
+        if (!logado)
+            return;
+        const tipoPainel = this.obterTipoPainel(logado);
+        const titulos = {
+            GERENTE: {
+                titulo: "Painel do Gerente",
+                subtitulo: "Controle completo de Caixa, Estoque, Compras e Equipe",
+                nav: "Painel Gerencial"
+            },
+            CAIXA: {
+                titulo: "Painel do Operador de Caixa",
+                subtitulo: "Frente de Caixa (PDV), sessões e recebimentos",
+                nav: "Painel do Caixa"
+            },
+            ESTOQUISTA: {
+                titulo: "Painel do Estoquista",
+                subtitulo: "Controle de Estoque, Validade e Compras de Reposição",
+                nav: "Painel do Estoque"
+            },
+            COLABORADOR: {
+                titulo: "Painel do Colaborador",
+                subtitulo: "Acesso personalizado conforme permissões do cargo",
+                nav: "Meu Painel"
+            }
+        };
+        this.definirTexto("titulo-painel-topo", titulos[tipoPainel].titulo);
+        this.definirTexto("subtitulo-painel-topo", titulos[tipoPainel].subtitulo);
+        this.definirTexto("nav-label-dashboard", titulos[tipoPainel].nav);
+        this.definirTexto("nome-operador-logado", logado.getNomeFuncionario());
+        this.definirTexto("avatar-operador", this.obterIniciais(logado.getNomeFuncionario()));
+        if (badgeCargo) {
             badgeCargo.textContent = logado.getCargo().getNomeCargo();
+        }
+        const resumoPerms = this.sistema.obterResumoPermissoes(logado);
+        const liberados = resumoPerms.filter((p) => p.permitido);
+        this.definirTexto("meta-perfil-acesso", logado.getCargo().getNomeCargo());
+        this.definirTexto("meta-modulos-ativos", liberados.length === 4
+            ? "Acesso Total (4/4 módulos)"
+            : liberados.length === 0
+                ? "Somente Painel Inicial (0/4)"
+                : `${liberados.length}/4 (${liberados.map((p) => this.nomesModulos[p.modulo]).join(", ")})`);
+        const sessaoSel = this.sistema.obterSessaoSelecionada();
+        this.definirTexto("meta-sessao-atual", sessaoSel
+            ? `Caixa #${sessaoSel.getCaixa().getNumeroCaixa()} (Sessão #${sessaoSel.getIdSessao()})`
+            : "Nenhuma selecionada");
+        const pillsEl = document.getElementById("sidebar-perm-pills");
+        if (pillsEl) {
+            pillsEl.innerHTML = resumoPerms
+                .map((p) => `<span class="perm-pill ${p.permitido ? "ok" : "no"}">${p.permitido ? "✓" : "✕"} ${this.escaparHTML(this.nomesModulos[p.modulo])}</span>`)
+                .join("");
+        }
+        const cntAlertas = document.getElementById("nav-cnt-alertas");
+        if (cntAlertas) {
+            const totalAlertas = this.sistema
+                .listarProdutos()
+                .filter((p) => p.abaixoDoEstoqueMinimo() || (p.getQtdEstoque() > 0 && p.estaVencido())).length;
+            cntAlertas.textContent = String(totalAlertas);
+            cntAlertas.hidden = totalAlertas === 0;
+            cntAlertas.classList.toggle("crit", this.sistema.listarProdutosVencidos().length > 0);
         }
     }
     renderizarDashboard() {
+        const logado = this.sistema.getFuncionarioLogado();
         const vendas = this.sistema.listarVendas();
         const totalVendasValor = vendas.reduce((acc, v) => acc + v.getValorTotal(), 0);
         const sessaoAberta = this.sistema.obterSessaoSelecionada();
         const abaixoMin = this.sistema.listarProdutosAbaixoDoMinimo();
         const vencidos = this.sistema.listarProdutosVencidos();
+        const tipoPainel = this.obterTipoPainel(logado);
+        const resumoPerms = this.sistema.obterResumoPermissoes(logado);
+        // 1. Saudação e Chips de Status personalizados por perfil
+        if (logado) {
+            const hora = new Date().getHours();
+            const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
+            this.definirTexto("hello-titulo", `${saudacao}, ${logado.getNomeFuncionario()}`);
+            const subtitulosPerfil = {
+                GERENTE: `${logado.getCargo().getNomeCargo()} · Você tem visão executiva completa e autonomia para gerir acessos da equipe.`,
+                CAIXA: `${logado.getCargo().getNomeCargo()} · Seu ambiente está focado na Frente de Caixa (PDV), vendas e fechamento da sua sessão.`,
+                ESTOQUISTA: `${logado.getCargo().getNomeCargo()} · Seu ambiente está focado no controle de estoque, validade e compras de reposição.`,
+                COLABORADOR: `${logado.getCargo().getNomeCargo()} · Seu acesso segue exatamente os módulos liberados para o seu perfil.`
+            };
+            this.definirTexto("hello-subtitulo", subtitulosPerfil[tipoPainel]);
+            const chipsEl = document.getElementById("hello-status-chips");
+            if (chipsEl) {
+                const chips = [];
+                if (tipoPainel === "GERENTE") {
+                    const abertas = this.sistema.listarSessoesCaixa().filter((s) => s.estaAberta()).length;
+                    chips.push({ texto: `${abertas} sessão(ões) de caixa aberta(s)`, classe: "ok" });
+                    chips.push({ texto: `${this.sistema.listarFuncionarios().length} funcionários na equipe` });
+                    if (abaixoMin.length + vencidos.length > 0) {
+                        chips.push({ texto: `${abaixoMin.length + vencidos.length} alerta(s) de estoque/validade`, classe: "w" });
+                    }
+                }
+                else if (tipoPainel === "CAIXA") {
+                    chips.push({
+                        texto: sessaoAberta
+                            ? `Caixa #${sessaoAberta.getCaixa().getNumeroCaixa()} aberto`
+                            : "Nenhuma sessão de caixa selecionada",
+                        classe: sessaoAberta ? "ok" : "w"
+                    });
+                    const minhasVendas = vendas.filter((v) => v.getOperadorVenda().getIdFuncionario() === logado.getIdFuncionario());
+                    chips.push({ texto: `${minhasVendas.length} venda(s) realizadas por você` });
+                }
+                else if (tipoPainel === "ESTOQUISTA") {
+                    chips.push({ texto: `${this.sistema.listarProdutos().length} produtos ativos no catálogo`, classe: "ok" });
+                    if (abaixoMin.length > 0)
+                        chips.push({ texto: `${abaixoMin.length} abaixo do mínimo`, classe: "w" });
+                    if (vencidos.length > 0)
+                        chips.push({ texto: `${vencidos.length} vencido(s)`, classe: "w" });
+                }
+                else {
+                    const nLib = resumoPerms.filter((p) => p.permitido).length;
+                    chips.push({ texto: `${nLib} de 4 módulos liberados`, classe: nLib > 0 ? "ok" : "w" });
+                }
+                chipsEl.innerHTML = chips
+                    .map((c) => `<span class="${c.classe || ""}">${this.escaparHTML(c.texto)}</span>`)
+                    .join("");
+            }
+        }
+        // 2. Quadro Nítido de Permissões (4 cards de módulos)
+        const permGrid = document.getElementById("painel-permissoes-usuario");
+        if (permGrid) {
+            const qtdLiberados = resumoPerms.filter((p) => p.permitido).length;
+            this.definirTexto("perm-resumo-texto", logado?.ehGerente()
+                ? "Gerente possui acesso total aos 4 módulos e autoridade exclusiva para liberar acessos individuais."
+                : `${qtdLiberados} de 4 módulos operacionais liberados para este funcionário.`);
+            permGrid.innerHTML = resumoPerms
+                .map((p) => {
+                const badgeOrigem = p.permitido
+                    ? `<span class="badge badge-success">Permitido · ${this.escaparHTML(p.origem)}</span>`
+                    : `<span class="badge badge-muted">Sem Acesso</span>`;
+                const acaoFooter = p.permitido
+                    ? `<button type="button" class="btn btn-baby btn-sm" data-ir-aba="${p.aba}">Abrir ${this.escaparHTML(this.nomesModulos[p.modulo])} →</button>`
+                    : `<span style="font-size: 11.5px; color: var(--ink3); font-weight: 600;">Bloqueado para este cargo</span>`;
+                return `<div class="perm-card ${p.permitido ? "permitido" : "bloqueado"}">
+                        <div class="perm-card-top">
+                            <h4>${this.escaparHTML(p.nome)}</h4>
+                            ${badgeOrigem}
+                        </div>
+                        <p>${this.escaparHTML(p.descricaoAcoes)}</p>
+                        <div class="perm-footer">
+                            <span style="font-size: 11px; font-weight: 700; color: var(--ink3);">${p.permitido ? "LIBERADO" : "RESTRITO"}</span>
+                            ${acaoFooter}
+                        </div>
+                    </div>`;
+            })
+                .join("");
+        }
+        // 3. KPIs principais (preservando todos os IDs existentes)
         this.definirTexto("kpi-total-vendas", this.formatarMoeda(totalVendasValor));
         this.definirTexto("kpi-qtd-vendas", `${vendas.length} venda(s) registrada(s)`);
         this.definirTexto("kpi-saldo-caixa", sessaoAberta ? this.formatarMoeda(sessaoAberta.calcularSaldoEsperado()) : "Selecione um caixa");
@@ -2453,6 +2810,123 @@ class ControladorInterface {
             : "Nenhuma sessão selecionada");
         this.definirTexto("kpi-estoque-critico", `${abaixoMin.length} item(ns)`);
         this.definirTexto("kpi-produtos-vencidos", `${vencidos.length} item(ns)`);
+        // 4. Painel Exclusivo por Tipo de Funcionário
+        const painelCargo = document.getElementById("painel-exclusivo-cargo");
+        if (painelCargo && logado) {
+            if (tipoPainel === "GERENTE") {
+                const sessoesAbertas = this.sistema.listarSessoesCaixa().filter((s) => s.estaAberta());
+                const totalCompras = this.sistema.listarCompras().reduce((acc, c) => acc + c.getValorTotal(), 0);
+                painelCargo.innerHTML = `
+                    <div class="secao-titulo">
+                        <h3>Visão Executiva do Gerente</h3>
+                        <span>Acesso total · gestão operacional e equipe</span>
+                    </div>
+                    <div class="grid-3col">
+                        <div class="live-card">
+                            <div class="lbl">Caixas & Sessões Abertas</div>
+                            <div class="big">${sessoesAbertas.length} <small style="font-size:14px;font-weight:600;color:var(--ink2)">de ${this.sistema.listarCaixas().length} caixas</small></div>
+                            <p>${sessoesAbertas.length > 0
+                    ? sessoesAbertas.map((s) => `Caixa #${s.getCaixa().getNumeroCaixa()} (${this.escaparHTML(s.getFuncionario().getNomeFuncionario())})`).join(" · ")
+                    : "Nenhuma sessão de caixa aberta no momento."}</p>
+                            <button type="button" class="btn btn-primary btn-sm" data-ir-aba="pdv">Gerenciar PDV & Caixas</button>
+                        </div>
+                        <div class="live-card">
+                            <div class="lbl">Compras & Abastecimento</div>
+                            <div class="big">${this.formatarMoeda(totalCompras)}</div>
+                            <p>${this.sistema.listarCompras().length} nota(s) de compra registradas com ${this.sistema.listarFornecedores().length} fornecedor(es) ativos.</p>
+                            <button type="button" class="btn btn-baby btn-sm" data-ir-aba="compras">Ir para Compras</button>
+                        </div>
+                        <div class="live-card">
+                            <div class="lbl">Equipe & Autorizações</div>
+                            <div class="big">${this.sistema.listarFuncionarios().length} <small style="font-size:14px;font-weight:600;color:var(--ink2)">colaboradores</small></div>
+                            <p>${this.sistema.listarCargos().length} cargo(s) cadastrados · ${this.sistema.listarAutorizacoes().length} evento(s) de autorização registrados.</p>
+                            <button type="button" class="btn btn-baby btn-sm" data-ir-aba="equipe">Gerir Equipe & Permissões</button>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (tipoPainel === "CAIXA") {
+                const minhasVendas = vendas.filter((v) => v.getOperadorVenda().getIdFuncionario() === logado.getIdFuncionario());
+                const meuTotalVendido = minhasVendas.reduce((acc, v) => acc + v.getValorTotal(), 0);
+                painelCargo.innerHTML = `
+                    <div class="secao-titulo">
+                        <h3>Painel Exclusivo — Operação de Caixa</h3>
+                        <span>Foco em vendas, pagamentos e fechamento da sua gaveta</span>
+                    </div>
+                    <div class="grid-equal">
+                        <div class="live-card">
+                            <div class="lbl">Minha Sessão de Caixa</div>
+                            <div class="big">${sessaoAberta
+                    ? `Caixa #${sessaoAberta.getCaixa().getNumeroCaixa()} — ${this.formatarMoeda(sessaoAberta.calcularSaldoEsperado())}`
+                    : "Nenhuma sessão aberta"}</div>
+                            <p>${sessaoAberta
+                    ? `Fundo inicial: ${this.formatarMoeda(sessaoAberta.getValorInicial())} · Recebimentos digitais: ${this.formatarMoeda(sessaoAberta.calcularTotalDigital())} · Consolidado: ${this.formatarMoeda(sessaoAberta.calcularSaldoConsolidado())}`
+                    : "Acesse o PDV para abrir um caixa disponível ou selecionar sua sessão aberta."}</p>
+                            <div>
+                                <button type="button" class="btn btn-primary" data-ir-aba="pdv">Abrir Frente de Caixa (PDV) →</button>
+                            </div>
+                        </div>
+                        <div class="live-card">
+                            <div class="lbl">Meu Desempenho no Turno</div>
+                            <div class="big">${this.formatarMoeda(meuTotalVendido)}</div>
+                            <p>${minhasVendas.length} venda(s) registradas por ${this.escaparHTML(logado.getNomeFuncionario())}. Módulos de Estoque, Compras e Equipe permanecem bloqueados para segurança do caixa.</p>
+                            <div>
+                                <button type="button" class="btn btn-baby btn-sm" data-ir-aba="pdv">Ver Histórico de Vendas no PDV</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (tipoPainel === "ESTOQUISTA") {
+                const totalProdutos = this.sistema.listarProdutos().length;
+                const totalCompras = this.sistema.listarCompras().length;
+                painelCargo.innerHTML = `
+                    <div class="secao-titulo">
+                        <h3>Painel Exclusivo — Estoque & Reposição</h3>
+                        <span>Controle de validade, estoque mínimo e compras de fornecedores</span>
+                    </div>
+                    <div class="grid-3col">
+                        <div class="live-card">
+                            <div class="lbl">Catálogo Ativo</div>
+                            <div class="big">${totalProdutos} <small style="font-size:14px;font-weight:600;color:var(--ink2)">produtos</small></div>
+                            <p>${this.sistema.listarCategorias().length} categorias cadastradas · ${abaixoMin.length} item(ns) precisando de reposição.</p>
+                            <button type="button" class="btn btn-primary btn-sm" data-ir-aba="estoque">Abrir Estoque & Catálogo</button>
+                        </div>
+                        <div class="live-card">
+                            <div class="lbl">Alertas de Validade (ODS 11)</div>
+                            <div class="big">${vencidos.length} <small style="font-size:14px;font-weight:600;color:var(--ink2)">vencido(s)</small></div>
+                            <p>Use os botões abaixo na tabela de alertas para corrigir datas incorretas ou dar baixa segura em produtos vencidos.</p>
+                            <button type="button" class="btn btn-baby btn-sm" data-ir-aba="estoque">Corrigir Validade / Dar Baixa</button>
+                        </div>
+                        <div class="live-card">
+                            <div class="lbl">Compras & Fornecedores</div>
+                            <div class="big">${totalCompras} <small style="font-size:14px;font-weight:600;color:var(--ink2)">nota(s)</small></div>
+                            <p>${this.sistema.listarFornecedores().length} fornecedor(es) ativos. Lançar compras abastece o estoque automaticamente.</p>
+                            <button type="button" class="btn btn-baby btn-sm" data-ir-aba="compras">Registrar Nova Compra</button>
+                        </div>
+                    </div>
+                `;
+            }
+            else {
+                const liberados = resumoPerms.filter((p) => p.permitido);
+                painelCargo.innerHTML = `
+                    <div class="card">
+                        <h3>Painel Personalizado — ${this.escaparHTML(logado.getCargo().getNomeCargo())}</h3>
+                        <p>${liberados.length > 0
+                    ? `Seu perfil tem acesso personalizado aos módulos: ${liberados.map((p) => this.escaparHTML(p.nome)).join(", ")}. Use os cartões acima ou o menu lateral para navegar.`
+                    : "Este cargo ainda não possui módulos operacionais liberados. Solicite ao Gerente a liberação de um módulo na aba Equipe."}</p>
+                    </div>
+                `;
+            }
+        }
+        // Controla visibilidade dos blocos de estoque no Dashboard conforme o perfil
+        const podeVerEstoqueNoDashboard = !logado || logado.ehGerente() || logado.temAcessoModulo(ModuloSistema.ESTOQUE);
+        const cardAlertas = document.getElementById("card-dashboard-alertas");
+        const cardMovs = document.getElementById("card-dashboard-movimentacoes");
+        if (cardAlertas)
+            cardAlertas.hidden = !podeVerEstoqueNoDashboard;
+        if (cardMovs)
+            cardMovs.hidden = !podeVerEstoqueNoDashboard;
         const tbodyAlertas = document.getElementById("tbody-alertas-estoque");
         if (tbodyAlertas) {
             const listaAlertas = this.sistema
@@ -3021,7 +3495,7 @@ class ControladorInterface {
 
 function iniciarAplicacao() {
     const sistema = new GerenciadorSistema(true);
-    const controlador = new ControladorInterface(sistema);
+    const controlador = new ControladorInterface(sistema, { exigirLoginInicial: true });
     controlador.inicializar();
 }
 if (typeof document !== "undefined") {
