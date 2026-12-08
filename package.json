@@ -4,11 +4,11 @@
   "description": "Sistema de Gerenciamento de Caixa, Estoque e Funcionários em TypeScript (POO)",
   "type": "module",
   "scripts": {
-    "build": "tsc && node gerar_bundle.mjs",
+    "build": "tsc && node scripts/gerar_bundle.mjs",
     "pretest": "npm run build",
     "test": "node dist/teste_fluxo.js && node --test tests/regressoes.test.mjs tests/regras-negocio.test.mjs tests/retomada.test.mjs tests/validade.test.mjs tests/autorizacao-caixa.test.mjs tests/modulos.test.mjs tests/revisao-pedidos.test.mjs tests/login-paineis.test.mjs",
-    "preview": "node preview.mjs",
-    "dev": "node preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "dev": "node scripts/preview.mjs"
   },
   "devDependencies": {
     "typescript": "6.0.3"

@@ -1,7 +1,7 @@
 // Bundle gerado automaticamente a partir do código TypeScript (POO)
 (() => {
 
-// --- Entidades.js ---
+// --- validacao\Documento.js ---
 /** Validações do domínio para novos cadastros. Não confirma titularidade do documento. */
 class Documento {
     static normalizar(valor) {
@@ -46,42 +46,9 @@ class Documento {
         return valor;
     }
 }
-var StatusCaixa;
-(function (StatusCaixa) {
-    StatusCaixa["LIVRE"] = "LIVRE";
-    StatusCaixa["OCUPADO"] = "OCUPADO";
-    StatusCaixa["MANUTENCAO"] = "MANUTENCAO";
-})(StatusCaixa || (StatusCaixa = {}));
-var TipoMovimentacao;
-(function (TipoMovimentacao) {
-    TipoMovimentacao["ENTRADA"] = "ENTRADA";
-    TipoMovimentacao["SAIDA"] = "SAIDA";
-    TipoMovimentacao["AJUSTE"] = "AJUSTE";
-})(TipoMovimentacao || (TipoMovimentacao = {}));
-class Categoria {
-    constructor(idCategoria, nomeCategoria) {
-        if (!nomeCategoria || nomeCategoria.trim() === "") {
-            throw new Error("O nome da categoria não pode ser vazio.");
-        }
-        this.idCategoria = idCategoria;
-        this.nomeCategoria = nomeCategoria.trim();
-    }
-    getId() {
-        return this.idCategoria;
-    }
-    getIdCategoria() {
-        return this.idCategoria;
-    }
-    getNomeCategoria() {
-        return this.nomeCategoria;
-    }
-    setNomeCategoria(novoNome) {
-        if (!novoNome || novoNome.trim() === "") {
-            throw new Error("O nome da categoria não pode ser vazio.");
-        }
-        this.nomeCategoria = novoNome.trim();
-    }
-}
+
+
+// --- enums\ModuloSistema.js ---
 var ModuloSistema;
 (function (ModuloSistema) {
     ModuloSistema["CAIXA"] = "CAIXA";
@@ -89,12 +56,34 @@ var ModuloSistema;
     ModuloSistema["COMPRAS"] = "COMPRAS";
     ModuloSistema["EQUIPE"] = "EQUIPE";
 })(ModuloSistema || (ModuloSistema = {}));
+
+
+// --- enums\StatusCaixa.js ---
+var StatusCaixa;
+(function (StatusCaixa) {
+    StatusCaixa["LIVRE"] = "LIVRE";
+    StatusCaixa["OCUPADO"] = "OCUPADO";
+    StatusCaixa["MANUTENCAO"] = "MANUTENCAO";
+})(StatusCaixa || (StatusCaixa = {}));
+
+
+// --- enums\TipoMovimentacao.js ---
+var TipoMovimentacao;
+(function (TipoMovimentacao) {
+    TipoMovimentacao["ENTRADA"] = "ENTRADA";
+    TipoMovimentacao["SAIDA"] = "SAIDA";
+    TipoMovimentacao["AJUSTE"] = "AJUSTE";
+})(TipoMovimentacao || (TipoMovimentacao = {}));
+
+
+// --- modelos\equipe\Cargo.js ---
+
 class Cargo {
     constructor(idCargo, nomeCargo, salarioBase, permissoes = []) {
         if (!nomeCargo || nomeCargo.trim() === "") {
             throw new Error("O nome do cargo é obrigatório.");
         }
-        if ((!Number.isFinite(salarioBase) || salarioBase < 0)) {
+        if (!Number.isFinite(salarioBase) || salarioBase < 0) {
             throw new Error("O salário base não pode ser negativo.");
         }
         this.idCargo = idCargo;
@@ -110,7 +99,7 @@ class Cargo {
     static validarPermissoes(permissoes) {
         if (!Array.isArray(permissoes))
             throw new Error("Lista de permissões inválida.");
-        return [...new Set(permissoes.map(p => Cargo.validarModulo(p)))];
+        return [...new Set(permissoes.map((p) => Cargo.validarModulo(p)))];
     }
     static permissoesLegadas(nome) {
         const normalizado = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -143,12 +132,18 @@ class Cargo {
         return this.salarioBase;
     }
     setSalarioBase(salario) {
-        if ((!Number.isFinite(salario) || salario < 0)) {
+        if (!Number.isFinite(salario) || salario < 0) {
             throw new Error("O salário base não pode ser negativo.");
         }
         this.salarioBase = salario;
     }
 }
+
+
+// --- modelos\equipe\Funcionario.js ---
+
+
+
 class Funcionario {
     constructor(idFuncionario, cpfFuncionario, nomeFuncionario, senha, dataAdmissao, cargo, telefones = [], origem = "novo", autorizadoNoCaixa = false, autorizacoesIndividuais) {
         this.telefones = [];
@@ -166,7 +161,11 @@ class Funcionario {
         this.cargo = cargo;
         if (typeof autorizadoNoCaixa !== "boolean")
             throw new Error("Autorização de caixa inválida.");
-        this.autorizacoesIndividuais = Cargo.validarPermissoes(autorizacoesIndividuais !== undefined ? autorizacoesIndividuais : (autorizadoNoCaixa ? [ModuloSistema.CAIXA] : []));
+        this.autorizacoesIndividuais = Cargo.validarPermissoes(autorizacoesIndividuais !== undefined
+            ? autorizacoesIndividuais
+            : autorizadoNoCaixa
+                ? [ModuloSistema.CAIXA]
+                : []);
         telefones.forEach((t) => this.adicionarTelefone(t));
     }
     getId() {
@@ -215,7 +214,9 @@ class Funcionario {
             throw new Error("Permissão já habilitada pelo cargo; autorizações individuais são complementares.");
         if (permitir === this.temAutorizacaoModulo(modulo))
             throw new Error("A autorização já está nesse estado.");
-        this.autorizacoesIndividuais = permitir ? [...this.autorizacoesIndividuais, modulo] : this.autorizacoesIndividuais.filter(p => p !== modulo);
+        this.autorizacoesIndividuais = permitir
+            ? [...this.autorizacoesIndividuais, modulo]
+            : this.autorizacoesIndividuais.filter((p) => p !== modulo);
     }
     getTelefones() {
         return [...this.telefones];
@@ -236,6 +237,37 @@ class Funcionario {
         return this.senha;
     }
 }
+
+
+// --- modelos\estoque\Categoria.js ---
+class Categoria {
+    constructor(idCategoria, nomeCategoria) {
+        if (!nomeCategoria || nomeCategoria.trim() === "") {
+            throw new Error("O nome da categoria não pode ser vazio.");
+        }
+        this.idCategoria = idCategoria;
+        this.nomeCategoria = nomeCategoria.trim();
+    }
+    getId() {
+        return this.idCategoria;
+    }
+    getIdCategoria() {
+        return this.idCategoria;
+    }
+    getNomeCategoria() {
+        return this.nomeCategoria;
+    }
+    setNomeCategoria(novoNome) {
+        if (!novoNome || novoNome.trim() === "") {
+            throw new Error("O nome da categoria não pode ser vazio.");
+        }
+        this.nomeCategoria = novoNome.trim();
+    }
+}
+
+
+// --- modelos\estoque\Fornecedor.js ---
+
 class Fornecedor {
     constructor(idFornecedor, cnpj, razaoSocial, email, telefones = [], origem = "novo", ativo = true) {
         this.telefones = [];
@@ -285,81 +317,39 @@ class Fornecedor {
         }
     }
 }
-class Cliente {
-    constructor(idCliente, nomeCliente, telefoneCliente, cpfCliente, origem = "novo") {
-        if (!nomeCliente || nomeCliente.trim() === "") {
-            throw new Error("O nome do cliente é obrigatório.");
+
+
+// --- modelos\estoque\CorrecaoValidade.js ---
+
+class CorrecaoValidade {
+    static validarMotivo(motivo) {
+        if (typeof motivo !== "string" || motivo.trim().length < 5 || motivo.trim().length > 500) {
+            throw new Error("Informe um motivo entre 5 e 500 caracteres para a correção.");
         }
-        this.idCliente = idCliente;
-        this.nomeCliente = nomeCliente.trim();
-        this.telefoneCliente = telefoneCliente.trim();
-        this.cpfCliente = origem === "historico" ? cpfCliente.trim() : Documento.validarCPF(cpfCliente);
+        return motivo.trim();
     }
-    getId() {
-        return this.idCliente;
+    constructor(registro) {
+        this.registro = Object.freeze({
+            id: registro.id,
+            dataHora: registro.dataHora,
+            codigoBarras: registro.codigoBarras,
+            descricaoProduto: registro.descricaoProduto,
+            validadeAnterior: registro.validadeAnterior,
+            novaValidade: Documento.validarDataISO(registro.novaValidade),
+            motivo: CorrecaoValidade.validarMotivo(registro.motivo),
+            idFuncionario: registro.idFuncionario,
+            nomeFuncionario: registro.nomeFuncionario
+        });
+        Object.freeze(this);
     }
-    getIdCliente() {
-        return this.idCliente;
-    }
-    getNomeCliente() {
-        return this.nomeCliente;
-    }
-    getTelefoneCliente() {
-        return this.telefoneCliente;
-    }
-    getCpfCliente() {
-        return this.cpfCliente;
-    }
-}
-class FormaPagamento {
-    permiteTroco() {
-        return this.descricao.trim().toLocaleLowerCase("pt-BR") === "dinheiro";
-    }
-    constructor(idForma, descricao) {
-        if (!descricao || descricao.trim() === "") {
-            throw new Error("A descrição da forma de pagamento é obrigatória.");
-        }
-        this.idForma = idForma;
-        this.descricao = descricao.trim();
-    }
-    getId() {
-        return this.idForma;
-    }
-    getIdForma() {
-        return this.idForma;
-    }
-    getDescricao() {
-        return this.descricao;
-    }
-}
-class Caixa {
-    constructor(idCaixa, numeroCaixa, statusCaixa = StatusCaixa.LIVRE) {
-        if ((!Number.isInteger(numeroCaixa) || numeroCaixa <= 0)) {
-            throw new Error("O número do caixa deve ser maior que zero.");
-        }
-        this.idCaixa = idCaixa;
-        this.numeroCaixa = numeroCaixa;
-        this.statusCaixa = statusCaixa;
-    }
-    getId() {
-        return this.idCaixa;
-    }
-    getIdCaixa() {
-        return this.idCaixa;
-    }
-    getNumeroCaixa() {
-        return this.numeroCaixa;
-    }
-    getStatusCaixa() {
-        return this.statusCaixa;
-    }
-    setStatusCaixa(novoStatus) {
-        this.statusCaixa = novoStatus;
+    getRegistro() {
+        return { ...this.registro };
     }
 }
 
 
-// --- EstoqueECompras.js ---
+// --- modelos\estoque\Produto.js ---
+
 
 class Produto {
     constructor(codigoBarras, descricaoProduto, precoVenda, custoProduto, unidadeMedida, qtdEstoque, estoqueMinimo, categoria, dataValidade, fornecedores = [], ativo = true) {
@@ -384,8 +374,9 @@ class Produto {
         this.qtdEstoque = qtdEstoque;
         this.estoqueMinimo = estoqueMinimo;
         this.categoria = categoria;
-        if (typeof ativo !== "boolean" || (!ativo && qtdEstoque > 0))
+        if (typeof ativo !== "boolean" || (!ativo && qtdEstoque > 0)) {
             throw new Error("Situação do produto inválida: removido deve ter estoque zero.");
+        }
         this.ativo = ativo;
         this.dataValidade = dataValidade && dataValidade.trim() !== "" ? Documento.validarDataISO(dataValidade.trim()) : undefined;
         fornecedores.forEach((f) => this.vincularFornecedor(f));
@@ -409,7 +400,7 @@ class Produto {
         return this.precoVenda;
     }
     setPrecoVenda(novoPreco) {
-        if ((!Number.isFinite(novoPreco) || novoPreco < 0)) {
+        if (!Number.isFinite(novoPreco) || novoPreco < 0) {
             throw new Error("O preço de venda não pode ser negativo.");
         }
         this.precoVenda = novoPreco;
@@ -418,7 +409,7 @@ class Produto {
         return this.custoProduto;
     }
     setCustoProduto(novoCusto) {
-        if ((!Number.isFinite(novoCusto) || novoCusto < 0)) {
+        if (!Number.isFinite(novoCusto) || novoCusto < 0) {
             throw new Error("O custo do produto não pode ser negativo.");
         }
         this.custoProduto = novoCusto;
@@ -433,7 +424,7 @@ class Produto {
         return this.estoqueMinimo;
     }
     setEstoqueMinimo(minimo) {
-        if ((!Number.isFinite(minimo) || minimo < 0)) {
+        if (!Number.isFinite(minimo) || minimo < 0) {
             throw new Error("O estoque mínimo não pode ser negativo.");
         }
         this.estoqueMinimo = minimo;
@@ -483,14 +474,14 @@ class Produto {
     }
     adicionarEstoque(quantidade) {
         this.exigirAtivo();
-        if ((!Number.isFinite(quantidade) || quantidade <= 0)) {
+        if (!Number.isFinite(quantidade) || quantidade <= 0) {
             throw new Error("A quantidade de entrada no estoque deve ser maior que zero.");
         }
         this.qtdEstoque = Number((this.qtdEstoque + quantidade).toFixed(3));
     }
     removerEstoque(quantidade) {
         this.exigirAtivo();
-        if ((!Number.isFinite(quantidade) || quantidade <= 0)) {
+        if (!Number.isFinite(quantidade) || quantidade <= 0) {
             throw new Error("A quantidade de saída do estoque deve ser maior que zero.");
         }
         if (quantidade > this.qtdEstoque) {
@@ -500,32 +491,16 @@ class Produto {
     }
     definirEstoquePorAjuste(novaQuantidade) {
         this.exigirAtivo();
-        if ((!Number.isFinite(novaQuantidade) || novaQuantidade < 0)) {
+        if (!Number.isFinite(novaQuantidade) || novaQuantidade < 0) {
             throw new Error("A quantidade em estoque após ajuste não pode ser negativa.");
         }
         this.qtdEstoque = Number(novaQuantidade.toFixed(3));
     }
 }
-class CorrecaoValidade {
-    static validarMotivo(motivo) {
-        if (typeof motivo !== "string" || motivo.trim().length < 5 || motivo.trim().length > 500) {
-            throw new Error("Informe um motivo entre 5 e 500 caracteres para a correção.");
-        }
-        return motivo.trim();
-    }
-    constructor(registro) {
-        this.registro = Object.freeze({
-            id: registro.id, dataHora: registro.dataHora,
-            codigoBarras: registro.codigoBarras, descricaoProduto: registro.descricaoProduto,
-            validadeAnterior: registro.validadeAnterior,
-            novaValidade: Documento.validarDataISO(registro.novaValidade),
-            motivo: CorrecaoValidade.validarMotivo(registro.motivo),
-            idFuncionario: registro.idFuncionario, nomeFuncionario: registro.nomeFuncionario
-        });
-        Object.freeze(this);
-    }
-    getRegistro() { return { ...this.registro }; }
-}
+
+
+// --- modelos\estoque\MovimentacaoEstoque.js ---
+
 class MovimentacaoEstoque {
     constructor(idMovimentacao, dataHoraMov, tipo, qtdMovimentacao, produto, funcionarioResponsavel) {
         if (!Number.isFinite(qtdMovimentacao) || qtdMovimentacao < 0 || (qtdMovimentacao === 0 && tipo !== TipoMovimentacao.AJUSTE)) {
@@ -563,12 +538,15 @@ class MovimentacaoEstoque {
         return this.funcionarioResponsavel;
     }
 }
+
+
+// --- modelos\compras\ItemCompra.js ---
 class ItemCompra {
     constructor(idCompra, produto, qtdCompra, custoUnitario) {
-        if ((!Number.isFinite(qtdCompra) || qtdCompra <= 0)) {
+        if (!Number.isFinite(qtdCompra) || qtdCompra <= 0) {
             throw new Error("A quantidade comprada deve ser maior que zero.");
         }
-        if ((!Number.isFinite(custoUnitario) || custoUnitario < 0)) {
+        if (!Number.isFinite(custoUnitario) || custoUnitario < 0) {
             throw new Error("O custo unitário não pode ser negativo.");
         }
         this.idCompra = idCompra;
@@ -595,6 +573,10 @@ class ItemCompra {
         return Number((this.qtdCompra * this.custoUnitario).toFixed(2));
     }
 }
+
+
+// --- modelos\compras\Compra.js ---
+
 class Compra {
     constructor(idCompra, dataCompra, fornecedor, funcionarioResponsavel) {
         this.valorTotal = 0;
@@ -637,16 +619,167 @@ class Compra {
 }
 
 
-// --- CaixaEVendas.js ---
+// --- modelos\caixa\Caixa.js ---
+
+class Caixa {
+    constructor(idCaixa, numeroCaixa, statusCaixa = StatusCaixa.LIVRE) {
+        if (!Number.isInteger(numeroCaixa) || numeroCaixa <= 0) {
+            throw new Error("O número do caixa deve ser maior que zero.");
+        }
+        this.idCaixa = idCaixa;
+        this.numeroCaixa = numeroCaixa;
+        this.statusCaixa = statusCaixa;
+    }
+    getId() {
+        return this.idCaixa;
+    }
+    getIdCaixa() {
+        return this.idCaixa;
+    }
+    getNumeroCaixa() {
+        return this.numeroCaixa;
+    }
+    getStatusCaixa() {
+        return this.statusCaixa;
+    }
+    setStatusCaixa(novoStatus) {
+        this.statusCaixa = novoStatus;
+    }
+}
+
+
+// --- modelos\caixa\Cliente.js ---
+
+class Cliente {
+    constructor(idCliente, nomeCliente, telefoneCliente, cpfCliente, origem = "novo") {
+        if (!nomeCliente || nomeCliente.trim() === "") {
+            throw new Error("O nome do cliente é obrigatório.");
+        }
+        this.idCliente = idCliente;
+        this.nomeCliente = nomeCliente.trim();
+        this.telefoneCliente = telefoneCliente.trim();
+        this.cpfCliente = origem === "historico" ? cpfCliente.trim() : Documento.validarCPF(cpfCliente);
+    }
+    getId() {
+        return this.idCliente;
+    }
+    getIdCliente() {
+        return this.idCliente;
+    }
+    getNomeCliente() {
+        return this.nomeCliente;
+    }
+    getTelefoneCliente() {
+        return this.telefoneCliente;
+    }
+    getCpfCliente() {
+        return this.cpfCliente;
+    }
+}
+
+
+// --- modelos\caixa\FormaPagamento.js ---
+class FormaPagamento {
+    constructor(idForma, descricao) {
+        if (!descricao || descricao.trim() === "") {
+            throw new Error("A descrição da forma de pagamento é obrigatória.");
+        }
+        this.idForma = idForma;
+        this.descricao = descricao.trim();
+    }
+    permiteTroco() {
+        return this.descricao.trim().toLocaleLowerCase("pt-BR") === "dinheiro";
+    }
+    getId() {
+        return this.idForma;
+    }
+    getIdForma() {
+        return this.idForma;
+    }
+    getDescricao() {
+        return this.descricao;
+    }
+}
+
+
+// --- modelos\caixa\ItemVenda.js ---
+class ItemVenda {
+    constructor(idVenda, produto, qtdVenda, precoUnitario) {
+        if (!Number.isFinite(qtdVenda) || qtdVenda <= 0) {
+            throw new Error("A quantidade vendida deve ser maior que zero.");
+        }
+        const preco = precoUnitario !== undefined ? precoUnitario : produto.getPrecoVenda();
+        if (!Number.isFinite(preco) || preco < 0) {
+            throw new Error("O preço unitário não pode ser negativo.");
+        }
+        this.idVenda = idVenda;
+        this.produto = produto;
+        this.qtdVenda = qtdVenda;
+        this.precoUnitario = preco;
+    }
+    getIdVenda() {
+        return this.idVenda;
+    }
+    getProduto() {
+        return this.produto;
+    }
+    getCodigoBarras() {
+        return this.produto.getCodigoBarras();
+    }
+    getQtdVenda() {
+        return this.qtdVenda;
+    }
+    setQtdVenda(novaQtd) {
+        if (!Number.isFinite(novaQtd) || novaQtd <= 0) {
+            throw new Error("A quantidade deve ser maior que zero.");
+        }
+        this.qtdVenda = novaQtd;
+    }
+    getPrecoUnitario() {
+        return this.precoUnitario;
+    }
+    getSubtotal() {
+        return Number((this.qtdVenda * this.precoUnitario).toFixed(2));
+    }
+}
+
+
+// --- modelos\caixa\PagamentoVenda.js ---
+class PagamentoVenda {
+    constructor(idVenda, formaPagamento, valorPago) {
+        if (!Number.isFinite(valorPago) || valorPago <= 0) {
+            throw new Error("O valor pago deve ser maior que zero.");
+        }
+        this.idVenda = idVenda;
+        this.formaPagamento = formaPagamento;
+        this.valorPago = Number(valorPago.toFixed(2));
+    }
+    getIdVenda() {
+        return this.idVenda;
+    }
+    getFormaPagamento() {
+        return this.formaPagamento;
+    }
+    getIdForma() {
+        return this.formaPagamento.getIdForma();
+    }
+    getValorPago() {
+        return this.valorPago;
+    }
+}
+
+
+// --- modelos\caixa\SessaoCaixa.js ---
 
 class SessaoCaixa {
     constructor(idSessao, dataAbertura, valorInicial, funcionario, caixa, origem = "novo") {
         this.vendas = [];
-        if ((!Number.isFinite(valorInicial) || valorInicial < 0)) {
+        if (!Number.isFinite(valorInicial) || valorInicial < 0) {
             throw new Error("O valor inicial da sessão de caixa não pode ser negativo.");
         }
-        if (origem === "novo" && !funcionario.podeOperarCaixa())
+        if (origem === "novo" && !funcionario.podeOperarCaixa()) {
             throw new Error("Funcionário sem autorização para operar o caixa.");
+        }
         this.idSessao = idSessao;
         this.dataAbertura = dataAbertura;
         this.valorInicial = Number(valorInicial.toFixed(2));
@@ -711,7 +844,8 @@ class SessaoCaixa {
     getValorConferido() { return this.valorConferido; }
     calcularDiferencaFechamento() {
         return this.valorConferido !== undefined && this.esperadoNoFechamento !== undefined
-            ? Number((this.valorConferido - this.esperadoNoFechamento).toFixed(2)) : undefined;
+            ? Number((this.valorConferido - this.esperadoNoFechamento).toFixed(2))
+            : undefined;
     }
     fecharSessao(dataFechamento, valorFinalConferido, idResponsavel) {
         if (!this.estaAberta()) {
@@ -745,67 +879,11 @@ class SessaoCaixa {
         }
     }
 }
-class ItemVenda {
-    constructor(idVenda, produto, qtdVenda, precoUnitario) {
-        if ((!Number.isFinite(qtdVenda) || qtdVenda <= 0)) {
-            throw new Error("A quantidade vendida deve ser maior que zero.");
-        }
-        const preco = precoUnitario !== undefined ? precoUnitario : produto.getPrecoVenda();
-        if ((!Number.isFinite(preco) || preco < 0)) {
-            throw new Error("O preço unitário não pode ser negativo.");
-        }
-        this.idVenda = idVenda;
-        this.produto = produto;
-        this.qtdVenda = qtdVenda;
-        this.precoUnitario = preco;
-    }
-    getIdVenda() {
-        return this.idVenda;
-    }
-    getProduto() {
-        return this.produto;
-    }
-    getCodigoBarras() {
-        return this.produto.getCodigoBarras();
-    }
-    getQtdVenda() {
-        return this.qtdVenda;
-    }
-    setQtdVenda(novaQtd) {
-        if ((!Number.isFinite(novaQtd) || novaQtd <= 0)) {
-            throw new Error("A quantidade deve ser maior que zero.");
-        }
-        this.qtdVenda = novaQtd;
-    }
-    getPrecoUnitario() {
-        return this.precoUnitario;
-    }
-    getSubtotal() {
-        return Number((this.qtdVenda * this.precoUnitario).toFixed(2));
-    }
-}
-class PagamentoVenda {
-    constructor(idVenda, formaPagamento, valorPago) {
-        if ((!Number.isFinite(valorPago) || valorPago <= 0)) {
-            throw new Error("O valor pago deve ser maior que zero.");
-        }
-        this.idVenda = idVenda;
-        this.formaPagamento = formaPagamento;
-        this.valorPago = Number(valorPago.toFixed(2));
-    }
-    getIdVenda() {
-        return this.idVenda;
-    }
-    getFormaPagamento() {
-        return this.formaPagamento;
-    }
-    getIdForma() {
-        return this.formaPagamento.getIdForma();
-    }
-    getValorPago() {
-        return this.valorPago;
-    }
-}
+
+
+// --- modelos\caixa\Venda.js ---
+
+
 class Venda {
     constructor(idVenda, dataHoraVenda, sessaoCaixa, cliente, operadorVenda) {
         this.valorTotal = 0;
@@ -889,11 +967,13 @@ class Venda {
         return Math.min(diferenca, Math.round(this.calcularTotalDinheiro() * 100)) / 100;
     }
     calcularTotalDinheiro() {
-        return this.pagamentos.filter(p => p.getFormaPagamento().permiteTroco())
+        return this.pagamentos
+            .filter((p) => p.getFormaPagamento().permiteTroco())
             .reduce((soma, p) => soma + Math.round(p.getValorPago() * 100), 0) / 100;
     }
     calcularTotalDigital() {
-        return this.pagamentos.filter(p => !p.getFormaPagamento().permiteTroco())
+        return this.pagamentos
+            .filter((p) => !p.getFormaPagamento().permiteTroco())
             .reduce((soma, p) => soma + Math.round(p.getValorPago() * 100), 0) / 100;
     }
     calcularDinheiroLiquido() {
@@ -902,8 +982,9 @@ class Venda {
     validarVendaParaFinalizacao() {
         if (!this.operadorVenda.podeOperarCaixa())
             throw new Error("Responsável da venda sem autorização para operar o caixa.");
-        if (!this.operadorVenda.ehGerente() && this.operadorVenda.getIdFuncionario() !== this.sessaoCaixa.getFuncionario().getIdFuncionario())
+        if (!this.operadorVenda.ehGerente() && this.operadorVenda.getIdFuncionario() !== this.sessaoCaixa.getFuncionario().getIdFuncionario()) {
             throw new Error("Sessão pertence a outro funcionário.");
+        }
         if (!this.sessaoCaixa.estaAberta()) {
             throw new Error("A sessão de caixa não está aberta.");
         }
@@ -935,7 +1016,7 @@ class Venda {
 }
 
 
-// --- GerenciadorSistema.js ---
+// --- servicos\GerenciadorSistema.js ---
 
 
 
@@ -1872,7 +1953,7 @@ class GerenciadorSistema {
 }
 
 
-// --- ControladorInterface.js ---
+// --- ui\ControladorInterface.js ---
 
 class ControladorInterface {
     escaparHTML(valor) {
