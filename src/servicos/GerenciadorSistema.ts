@@ -94,7 +94,20 @@ export class GerenciadorSistema {
     private conflitoPersistencia = false;
     private readonly chaveStorage = "sistema_comercio_poo_v1";
 
-    constructor(carregarDadosPadrao: boolean = true) {
+    private readonly demoAmpliada: boolean;
+    /** Versão dos dados da demonstração ampliada. Aumente ao mudar a demo para os navegadores recarregarem. */
+    public static readonly VERSAO_DEMO = 5;
+    private demoAtualizada = false;
+
+    /**
+     * @param carregarDadosPadrao carrega o estado salvo (ou a demonstração padrão)
+     * @param opcoes.demoAmpliada usada somente pela interface: a demonstração recebe
+     *        uma semana de vendas, mais produtos e fechamentos de caixa para os painéis.
+     *        Os testes continuam usando a demonstração mínima (padrão).
+     */
+    constructor(carregarDadosPadrao: boolean = true, opcoes?: { demoAmpliada?: boolean }) {
+        this.demoAmpliada = !!opcoes?.demoAmpliada;
+        if (carregarDadosPadrao && this.demoAmpliada && this.atualizarDemoDeVersaoAnterior()) return;
         if (carregarDadosPadrao) {
             const carregouDoStorage = this.carregarEstado();
             if (!carregouDoStorage) {
@@ -105,7 +118,39 @@ export class GerenciadorSistema {
 
     public getAvisoPersistencia(): string | null { return this.avisoPersistencia; }
 
+    /** Indica se, ao abrir, os dados de uma versão anterior da demonstração foram substituídos. */
+    public foiDemoAtualizada(): boolean { return this.demoAtualizada; }
+
+    /**
+     * Se o navegador guarda dados de uma demonstração de versão anterior (sem os funcionários
+     * e o histórico atuais), guarda uma cópia e carrega a demonstração atual.
+     * Dados ilegíveis não entram aqui: seguem o fluxo de recuperação já existente.
+     */
+    private atualizarDemoDeVersaoAnterior(): boolean {
+        let bruto: string | null;
+        try { bruto = globalThis.localStorage?.getItem(this.chaveStorage) ?? null; } catch { return false; }
+        if (bruto === null) return false;
+        let versao: unknown;
+        try { versao = JSON.parse(bruto)?.versaoDemo; } catch { return false; }
+        if (versao === GerenciadorSistema.VERSAO_DEMO) return false;
+        const chaveCopia = `${this.chaveStorage}_versao_anterior`;
+        try { globalThis.localStorage.setItem(chaveCopia, bruto); } catch { /* sem espaço para a cópia: segue sem ela */ }
+        this.ultimoEstadoPersistido = bruto;
+        this.resetarDadosParaPadrao(false);
+        if (this.avisoPersistencia) {
+            // Sem espaço para as duas versões: descarta a cópia e grava a demonstração atual.
+            try { globalThis.localStorage.removeItem(chaveCopia); } catch { /* ignora */ }
+            this.avisoPersistencia = null;
+            this.ultimoEstadoPersistido = undefined;
+            this.salvarEstado();
+        }
+        this.funcionarioLogado = null;
+        this.demoAtualizada = true;
+        return true;
+    }
+
     private verificarConcorrencia(): void {
+        if (this.inicializandoDemo) return; // montagem interna da demonstração, sem outra aba envolvida
         if (this.conflitoPersistencia) throw new Error("Há alterações em outra aba. Recarregue antes de continuar.");
         if (this.ultimoEstadoPersistido === undefined) return;
         try {
@@ -129,10 +174,16 @@ export class GerenciadorSistema {
     }
 
     private notificar(evento: string, dados?: unknown): void {
+        if (this.inicializandoDemo) return; // a demo inteira é salva uma única vez ao final
         this.salvarEstado();
         for (const obs of this.observadores) {
             obs.atualizar(evento, dados);
         }
+    }
+
+    /** Datas retroativas só são aceitas durante a montagem da demonstração. */
+    private dataHoraOuAgora(dataHora?: string): string {
+        return this.inicializandoDemo && dataHora ? dataHora : this.formatarDataHoraAtual();
     }
 
     public formatarDataHoraAtual(): string {
@@ -146,7 +197,7 @@ export class GerenciadorSistema {
 
     public autenticarFuncionario(idFuncionario: number, senha: string): Funcionario {
         this.verificarConcorrencia();
-        const func = this.buscarFuncionarioPorId(idFuncionario);
+        const func = this.buscarFuncionarioAtivo(idFuncionario);
         if (!func.autenticar(senha)) {
             throw new Error("Senha incorreta para o funcionário selecionado.");
         }
@@ -157,7 +208,7 @@ export class GerenciadorSistema {
 
     public definirFuncionarioAtivo(idFuncionario: number): Funcionario {
         this.verificarConcorrencia();
-        const func = this.buscarFuncionarioPorId(idFuncionario);
+        const func = this.buscarFuncionarioAtivo(idFuncionario);
         this.funcionarioLogado = func;
         this.notificar("FUNCIONARIO_ALTERADO", func);
         return func;
@@ -189,6 +240,7 @@ export class GerenciadorSistema {
         if (!func.autenticar(senha)) {
             throw new Error("Senha incorreta. Confira suas credenciais e tente novamente.");
         }
+        if (!func.estaAtivo()) throw new Error(this.mensagemDesligado(func));
         this.funcionarioLogado = func;
         this.notificar("FUNCIONARIO_AUTENTICADO", func);
         return func;
@@ -273,7 +325,7 @@ export class GerenciadorSistema {
         Cargo.validarModulo(modulo);
         const gerente = this.funcionarioLogado;
         if (!gerente?.ehGerente()) throw new Error("Somente um gerente pode conceder ou revogar autorizações.");
-        const alvo = this.buscarFuncionarioPorId(idFuncionario);
+        const alvo = this.buscarFuncionarioAtivo(idFuncionario);
         if (typeof motivo !== "string" || motivo.trim().length < 5 || motivo.trim().length > 500) throw new Error("Informe um motivo entre 5 e 500 caracteres para a autorização.");
         const justificativa = motivo.trim();
         const registro = Object.freeze({
@@ -323,9 +375,20 @@ export class GerenciadorSistema {
 
     // ==================== CARGOS E FUNCIONÁRIOS ====================
 
+    /** Quando a loja tem dono ativo cadastrado, só ele cria cargos de gerência e nomeia/demite gerentes. */
+    private existeDonoAtivo(): boolean {
+        return this.funcionarios.some(f => f.estaAtivo() && f.ehDono());
+    }
+
+    private exigirDonoParaGerencia(acao: string): void {
+        if (this.inicializandoDemo || !this.existeDonoAtivo()) return;
+        if (!this.funcionarioLogado?.ehDono()) throw new Error(`Somente o dono pode ${acao}.`);
+    }
+
     public cadastrarCargo(nomeCargo: string, salarioBase: number, permissoes: ModuloSistema[] = []): Cargo {
         this.verificarConcorrencia();
         this.verificarAcessoModulo(ModuloSistema.EQUIPE);
+        if (Cargo.ehCargoDeGerencia(nomeCargo ?? "")) this.exigirDonoParaGerencia("criar cargos de gerência");
         const novoId = this.gerarProximoId(this.cargos.map((c) => c.getIdCargo()));
         const novo = new Cargo(novoId, nomeCargo, salarioBase, permissoes);
         this.cargos.push(novo);
@@ -356,10 +419,14 @@ export class GerenciadorSistema {
         this.verificarConcorrencia();
         this.verificarAcessoModulo(ModuloSistema.EQUIPE);
         const documento = Documento.validarCPF(cpf);
-        if (this.funcionarios.some(f => Documento.normalizar(f.getCpfFuncionario()) === documento)) {
-            throw new Error("Já existe um funcionário com este CPF.");
+        const existente = this.funcionarios.find(f => Documento.normalizar(f.getCpfFuncionario()) === documento);
+        if (existente) {
+            throw new Error(existente.estaAtivo()
+                ? "Já existe um funcionário com este CPF."
+                : "Já existe um funcionário com este CPF (desligado). A readmissão não é suportada nesta versão; o histórico dele é preservado.");
         }
         const cargo = this.buscarCargoPorId(idCargo);
+        if (Cargo.ehCargoDeGerencia(cargo.getNomeCargo())) this.exigirDonoParaGerencia("cadastrar funcionários em cargos de gerência");
         const novoId = this.gerarProximoId(this.funcionarios.map((f) => f.getIdFuncionario()));
         const func = new Funcionario(novoId, cpf, nome, senha, dataAdmissao, cargo, telefones);
         this.funcionarios.push(func);
@@ -370,8 +437,49 @@ export class GerenciadorSistema {
         return func;
     }
 
-    public listarFuncionarios(): Funcionario[] {
-        return [...this.funcionarios];
+    /** Funcionários ativos; com incluirDesligados = true, também os demitidos (para histórico). */
+    public listarFuncionarios(incluirDesligados: boolean = false): Funcionario[] {
+        return this.funcionarios.filter(f => incluirDesligados || f.estaAtivo());
+    }
+
+    public listarFuncionariosDesligados(): Funcionario[] {
+        return this.funcionarios.filter(f => !f.estaAtivo())
+            .sort((a, b) => (b.getDesligamento()!.registradoEm).localeCompare(a.getDesligamento()!.registradoEm));
+    }
+
+    private mensagemDesligado(func: Funcionario): string {
+        const d = func.getDesligamento()?.dataDesligamento.split("-").reverse().join("/") ?? "";
+        return `${func.getNomeFuncionario()} foi desligado(a) em ${d}. O acesso ao sistema está bloqueado.`;
+    }
+
+    private buscarFuncionarioAtivo(idFuncionario: number): Funcionario {
+        const func = this.buscarFuncionarioPorId(idFuncionario);
+        if (!func.estaAtivo()) throw new Error(this.mensagemDesligado(func));
+        return func;
+    }
+
+    /**
+     * Demite (desliga) um funcionário. Somente gerente. O cadastro, as vendas, compras,
+     * sessões e movimentações continuam no histórico; o acesso é bloqueado na hora.
+     * Quem estiver com sessão de caixa aberta precisa ter o caixa fechado antes.
+     */
+    public demitirFuncionario(idFuncionario: number, motivo: string, dataDesligamento?: string): Funcionario {
+        this.verificarConcorrencia();
+        const gerente = this.funcionarioLogado;
+        if (!gerente?.ehGerente()) throw new Error("Somente um gerente pode demitir funcionários.");
+        const alvo = this.buscarFuncionarioPorId(idFuncionario);
+        if (alvo.ehDono()) throw new Error("O dono não pode ser demitido pelo sistema.");
+        if (alvo.ehGerente() && gerente.getIdFuncionario() !== idFuncionario) this.exigirDonoParaGerencia("demitir um gerente");
+        const sessaoAberta = this.sessoesCaixa.find(s => s.estaAberta() && s.getFuncionario().getIdFuncionario() === idFuncionario);
+        if (sessaoAberta && alvo.estaAtivo() && gerente.getIdFuncionario() !== idFuncionario) {
+            throw new Error(`${alvo.getNomeFuncionario()} está com o Caixa #${sessaoAberta.getCaixa().getNumeroCaixa()} aberto. Feche essa sessão antes de demitir.`);
+        }
+        const hoje = new Date();
+        const data = dataDesligamento || `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+        alvo.desligar(data, motivo, gerente);
+        delete this.sessoesSelecionadas[String(idFuncionario)];
+        this.notificar("FUNCIONARIO_DEMITIDO", alvo);
+        return alvo;
     }
 
     public buscarFuncionarioPorId(idFuncionario: number): Funcionario {
@@ -460,7 +568,7 @@ export class GerenciadorSistema {
         const fornecedores = idsFornecedores.map((id) => this.buscarFornecedorPorId(id));
         if (fornecedores.some(f => !f.estaAtivo())) throw new Error("Fornecedor removido não pode ser vinculado a novos produtos.");
         const responsavel = idFuncionarioResponsavel !== undefined
-            ? this.buscarFuncionarioPorId(idFuncionarioResponsavel)
+            ? this.buscarFuncionarioAtivo(idFuncionarioResponsavel)
             : this.funcionarioLogado || this.funcionarios[0];
         if (qtdEstoqueInicial > 0 && !responsavel) {
             throw new Error("Selecione um funcionário responsável pelo estoque inicial.");
@@ -548,7 +656,7 @@ export class GerenciadorSistema {
         this.verificarConcorrencia();
         this.verificarAcessoModulo(ModuloSistema.ESTOQUE);
         const produto = this.buscarProdutoPorCodigo(codigo);
-        const funcionario = this.buscarFuncionarioPorId(idFuncionario);
+        const funcionario = this.buscarFuncionarioAtivo(idFuncionario);
         const correcao = new CorrecaoValidade({
             id: this.gerarProximoId(this.listarCorrecoesValidade().map(c => c.id)),
             dataHora: new Date().toISOString(), codigoBarras: produto.getCodigoBarras(),
@@ -574,7 +682,7 @@ export class GerenciadorSistema {
             throw new Error("Tipo de movimentação ou quantidade inválida.");
         }
         const produto = this.buscarProdutoPorCodigo(codigoBarras);
-        const funcionario = this.buscarFuncionarioPorId(idFuncionario);
+        const funcionario = this.buscarFuncionarioAtivo(idFuncionario);
 
         if (tipo === TipoMovimentacao.ENTRADA) {
             produto.adicionarEstoque(quantidade);
@@ -602,12 +710,13 @@ export class GerenciadorSistema {
         tipo: TipoMovimentacao,
         quantidade: number,
         produto: Produto,
-        funcionario: Funcionario
+        funcionario: Funcionario,
+        dataHora?: string
     ): MovimentacaoEstoque {
         const novoId = this.gerarProximoId(this.movimentacoes.map((m) => m.getIdMovimentacao()));
         const mov = new MovimentacaoEstoque(
             novoId,
-            this.formatarDataHoraAtual(),
+            this.dataHoraOuAgora(dataHora),
             tipo,
             quantidade,
             produto,
@@ -632,7 +741,7 @@ export class GerenciadorSistema {
         }
         const fornecedor = this.buscarFornecedorPorId(idFornecedor);
         if (!fornecedor.estaAtivo()) throw new Error("Fornecedor removido não permite novas compras.");
-        const funcionario = this.buscarFuncionarioPorId(idFuncionario);
+        const funcionario = this.buscarFuncionarioAtivo(idFuncionario);
         const novoId = this.gerarProximoId(this.compras.map((c) => c.getIdCompra()));
 
         const compra = new Compra(novoId, dataCompra, fornecedor, funcionario);
@@ -652,7 +761,8 @@ export class GerenciadorSistema {
                 TipoMovimentacao.ENTRADA,
                 item.getQtdCompra(),
                 produto,
-                funcionario
+                funcionario,
+                dataCompra
             );
         }
 
@@ -680,6 +790,28 @@ export class GerenciadorSistema {
         return caixa;
     }
 
+    /**
+     * Coloca um caixa livre em manutenção ou libera um caixa em manutenção.
+     * Somente gerente; caixa com sessão aberta precisa ser fechado antes.
+     */
+    public alterarManutencaoCaixa(idCaixa: number, emManutencao: boolean): Caixa {
+        this.verificarConcorrencia();
+        const ativo = this.funcionarioLogado;
+        if (!ativo?.ehGerente()) throw new Error("Somente um gerente pode colocar ou tirar um caixa de manutenção.");
+        const caixa = this.buscarCaixaPorId(idCaixa);
+        const status = caixa.getStatusCaixa();
+        if (emManutencao) {
+            if (status === StatusCaixa.OCUPADO) throw new Error(`O Caixa #${caixa.getNumeroCaixa()} está em operação. Feche a sessão antes de colocá-lo em manutenção.`);
+            if (status === StatusCaixa.MANUTENCAO) throw new Error(`O Caixa #${caixa.getNumeroCaixa()} já está em manutenção.`);
+            caixa.setStatusCaixa(StatusCaixa.MANUTENCAO);
+        } else {
+            if (status !== StatusCaixa.MANUTENCAO) throw new Error(`O Caixa #${caixa.getNumeroCaixa()} não está em manutenção.`);
+            caixa.setStatusCaixa(StatusCaixa.LIVRE);
+        }
+        this.notificar("CAIXA_STATUS_ALTERADO", caixa);
+        return caixa;
+    }
+
     public listarCaixas(): Caixa[] {
         return [...this.caixas];
     }
@@ -695,20 +827,21 @@ export class GerenciadorSistema {
     public abrirSessaoCaixa(
         idCaixa: number,
         idFuncionario: number,
-        valorInicial: number
+        valorInicial: number,
+        dataAbertura?: string
     ): SessaoCaixa {
         this.verificarConcorrencia();
         const caixa = this.buscarCaixaPorId(idCaixa);
         if (caixa.getStatusCaixa() !== StatusCaixa.LIVRE) {
             throw new Error(`O Caixa #${caixa.getNumeroCaixa()} não está livre (${caixa.getStatusCaixa()}).`);
         }
-        const funcionario = this.buscarFuncionarioPorId(idFuncionario);
+        const funcionario = this.buscarFuncionarioAtivo(idFuncionario);
         const ativo = this.verificarAcessoCaixa();
         if (ativo.getIdFuncionario() !== funcionario.getIdFuncionario()) throw new Error("A sessão deve ser aberta pelo funcionário ativo.");
         const novoId = this.gerarProximoId(this.sessoesCaixa.map((s) => s.getIdSessao()));
         const sessao = new SessaoCaixa(
             novoId,
-            this.formatarDataHoraAtual(),
+            this.dataHoraOuAgora(dataAbertura),
             valorInicial,
             funcionario,
             caixa
@@ -719,11 +852,11 @@ export class GerenciadorSistema {
         return sessao;
     }
 
-    public fecharSessaoCaixa(idSessao: number, valorFinalConferido?: number): SessaoCaixa {
+    public fecharSessaoCaixa(idSessao: number, valorFinalConferido?: number, dataFechamento?: string): SessaoCaixa {
         this.verificarConcorrencia();
         const sessao = this.buscarSessaoPorId(idSessao);
         const responsavel = this.verificarAcessoCaixa(idSessao, true);
-        sessao.fecharSessao(this.formatarDataHoraAtual(), valorFinalConferido, responsavel.getIdFuncionario());
+        sessao.fecharSessao(this.dataHoraOuAgora(dataFechamento), valorFinalConferido, responsavel.getIdFuncionario());
         for (const id of Object.keys(this.sessoesSelecionadas)) if (this.sessoesSelecionadas[id] === idSessao) delete this.sessoesSelecionadas[id];
         this.notificar("SESSAO_FECHADA", sessao);
         return sessao;
@@ -812,7 +945,8 @@ export class GerenciadorSistema {
         idSessao: number,
         itensInput: ItemVendaInput[],
         pagamentosInput: PagamentoVendaInput[],
-        idCliente?: number
+        idCliente?: number,
+        dataHora?: string
     ): Venda {
         this.verificarConcorrencia();
         const sessao = this.buscarSessaoPorId(idSessao);
@@ -823,7 +957,7 @@ export class GerenciadorSistema {
         const cliente = idCliente ? this.buscarClientePorId(idCliente) : undefined;
         const novoId = this.gerarProximoId(this.vendas.map((v) => v.getIdVenda()));
 
-        const venda = new Venda(novoId, this.formatarDataHoraAtual(), sessao, cliente, operador);
+        const venda = new Venda(novoId, this.dataHoraOuAgora(dataHora), sessao, cliente, operador);
 
         for (const item of itensInput) {
             const produto = this.buscarProdutoPorCodigo(item.codigoBarras);
@@ -845,7 +979,8 @@ export class GerenciadorSistema {
                 TipoMovimentacao.SAIDA,
                 item.getQtdVenda(),
                 prod,
-                operador
+                operador,
+                dataHora
             );
         }
 
@@ -1054,7 +1189,8 @@ export class GerenciadorSistema {
             "09/11/2026 08:30"
         );
 
-        const sessaoDemo = this.abrirSessaoCaixa(1, 2, 150.0);
+        const sessaoDemo = this.abrirSessaoCaixa(1, 2, 150.0, this.demoAmpliada ? this.dataRelativa(0, 7, 52) : undefined);
+        if (this.demoAmpliada) this.popularDemoAmpliada(sessaoDemo);
         this.registrarVenda(
             sessaoDemo.getIdSessao(),
             [
@@ -1069,6 +1205,231 @@ export class GerenciadorSistema {
         );
     }
 
+    // ==================== DEMONSTRAÇÃO AMPLIADA (APENAS INTERFACE) ====================
+
+    /** Completa 9 dígitos-base com os 2 dígitos verificadores do CPF (dados fictícios da demonstração). */
+    private cpfComDigitos(base: string): string {
+        const nums = base.padStart(9, "0").slice(0, 9).split("").map(Number);
+        for (const tamanho of [9, 10]) {
+            const soma = nums.slice(0, tamanho).reduce((t, n, i) => t + n * (tamanho + 1 - i), 0);
+            nums.push(((soma * 10) % 11) % 10);
+        }
+        return nums.join("");
+    }
+
+    /** Data no formato usado pelo sistema (dd/mm/aaaa HH:MM), deslocada em dias a partir de hoje. */
+    private dataRelativa(diasAtras: number, hora: number, minuto: number): string {
+        const d = new Date();
+        d.setDate(d.getDate() - diasAtras);
+        d.setHours(hora, minuto, 0, 0);
+        const data = d.toLocaleDateString("pt-BR");
+        const hh = String(hora).padStart(2, "0");
+        const mm = String(minuto).padStart(2, "0");
+        return `${data} ${hh}:${mm}`;
+    }
+
+    /** Data ISO (aaaa-mm-dd) deslocada em dias a partir de hoje, para validades. */
+    private validadeEmDias(dias: number): string {
+        const d = new Date();
+        d.setDate(d.getDate() + dias);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    /**
+     * Acrescenta à demonstração mínima: mais categorias e produtos, fornecedores,
+     * seis dias anteriores de vendas no Caixa 2 (com fechamento e conferência) e
+     * vendas de hoje na sessão aberta do Caixa 1. Usa as mesmas regras de negócio
+     * (registrarVenda, registrarCompra, abrir/fechar sessão) para manter a consistência.
+     */
+    private popularDemoAmpliada(sessaoHoje: SessaoCaixa): void {
+        const cat = (id: number) => this.buscarCategoriaPorId(id);
+        const catHorti = new Categoria(5, "Hortifruti");
+        const catPadaria = new Categoria(6, "Padaria");
+        this.categorias.push(catHorti, catPadaria);
+
+        const fornBebidas = new Fornecedor(3, "DEMO-FORN-03", "Bebidas Demo", "pedidos@example.invalid", [], "historico");
+        const fornHorti = new Fornecedor(4, "DEMO-FORN-04", "Hortifruti Demo", "ceasa@example.invalid", [], "historico");
+        this.fornecedores.push(fornBebidas, fornHorti);
+        const fAlim = this.buscarFornecedorPorId(1);
+        const fLat = this.buscarFornecedorPorId(2);
+
+        const novos: Array<[string, string, number, number, number, number, number, string | undefined, Fornecedor]> = [
+            ["7891000300101", "Refrigerante Cola 2L", 9.99, 6.2, 70, 12, 3, this.validadeEmDias(150), fornBebidas],
+            ["7891000300202", "Água Mineral sem Gás 500ml", 2.49, 0.95, 140, 24, 3, this.validadeEmDias(280), fornBebidas],
+            ["7891000300303", "Suco de Uva Integral 1L", 14.9, 9.8, 18, 10, 3, this.validadeEmDias(90), fornBebidas],
+            ["7891000300404", "Cerveja Pilsen Lata 350ml", 4.29, 2.7, 120, 24, 3, this.validadeEmDias(120), fornBebidas],
+            ["7891000100303", "Café Torrado e Moído 500g", 18.9, 12.4, 34, 8, 1, this.validadeEmDias(200), fAlim],
+            ["7891000100404", "Açúcar Refinado 1kg", 4.99, 3.3, 45, 10, 1, this.validadeEmDias(330), fAlim],
+            ["7891000100505", "Óleo de Soja 900ml", 7.49, 5.1, 28, 10, 1, this.validadeEmDias(220), fAlim],
+            ["7891000100606", "Macarrão Espaguete 500g", 4.59, 2.85, 50, 12, 1, this.validadeEmDias(300), fAlim],
+            ["7891000200505", "Queijo Muçarela Fatiado 200g", 11.9, 7.6, 16, 6, 2, this.validadeEmDias(12), fLat],
+            ["7891000200606", "Manteiga com Sal 200g", 12.49, 8.3, 22, 6, 2, this.validadeEmDias(60), fLat],
+            ["7891000500101", "Banana Prata (dúzia)", 8.9, 5.0, 28, 6, 5, this.validadeEmDias(4), fornHorti],
+            ["7891000500202", "Alface Crespa (unidade)", 3.49, 1.6, 20, 6, 5, this.validadeEmDias(2), fornHorti],
+            ["7891000600101", "Pão Francês (pacote 10 un.)", 9.9, 4.8, 40, 10, 6, this.validadeEmDias(1), fAlim],
+            ["7891000600202", "Bolo de Fubá Caseiro", 12.9, 6.5, 9, 4, 6, this.validadeEmDias(3), fAlim],
+            ["7891000400606", "Sabão em Pó 1kg", 15.9, 10.2, 22, 6, 4, undefined, fAlim],
+            ["7891000400707", "Papel Higiênico 12 rolos", 21.9, 14.5, 16, 8, 4, undefined, fAlim]
+        ];
+        for (const [codigo, desc, preco, custo, qtd, min, idCat, validade, forn] of novos) {
+            this.produtos.push(new Produto(codigo, desc, preco, custo, "UN", qtd, min, cat(idCat), validade, [forn]));
+        }
+        // Reforça o estoque dos itens originais para suportar a semana de vendas.
+        this.buscarProdutoPorCodigo("7891000100101").adicionarEstoque(14);
+        this.buscarProdutoPorCodigo("7891000100202").adicionarEstoque(12);
+        this.buscarProdutoPorCodigo("7891000200303").adicionarEstoque(30);
+        this.buscarProdutoPorCodigo("7891000400505").adicionarEstoque(10);
+
+        this.clientes.push(
+            new Cliente(3, "Cliente Demo 3", "", "DEMO-CLI-03", "historico"),
+            new Cliente(4, "Cliente Demo 4", "", "DEMO-CLI-04", "historico")
+        );
+
+        // Compras anteriores registradas pelo estoquista.
+        this.registrarCompra(3, 3, [
+            { codigoBarras: "7891000300101", qtdCompra: 24, custoUnitario: 6.2 },
+            { codigoBarras: "7891000300404", qtdCompra: 48, custoUnitario: 2.7 }
+        ], this.dataRelativa(5, 9, 10));
+        this.registrarCompra(4, 3, [
+            { codigoBarras: "7891000500101", qtdCompra: 12, custoUnitario: 5.0 },
+            { codigoBarras: "7891000500202", qtdCompra: 15, custoUnitario: 1.6 }
+        ], this.dataRelativa(2, 7, 40));
+
+        // Gerador pseudoaleatório determinístico para a demo ficar igual a cada restauração.
+        let semente = 20261208;
+        const aleatorio = () => {
+            semente = (semente * 1103515245 + 12345) % 2147483648;
+            return semente / 2147483648;
+        };
+        const vendidoDesdeReposicao = new Map<string, number>();
+        const vendaveis = () => this.produtos.filter(p => p.estaAtivo() && !p.estaVencido());
+        const montarVenda = (sessao: SessaoCaixa, dataHora: string) => {
+            const itens: ItemVendaInput[] = [];
+            const qtdItens = 1 + Math.floor(aleatorio() * 4);
+            for (let i = 0; i < qtdItens; i++) {
+                const lista = vendaveis();
+                const produto = lista[Math.floor(aleatorio() * lista.length)]!;
+                if (itens.some(it => it.codigoBarras === produto.getCodigoBarras())) continue;
+                const qtd = 1 + Math.floor(aleatorio() * 3);
+                if (produto.getQtdEstoque() - qtd < Math.max(2, Math.floor(produto.getEstoqueMinimo() / 2))) continue;
+                itens.push({ codigoBarras: produto.getCodigoBarras(), qtdVenda: qtd });
+            }
+            if (itens.length === 0) return;
+            const total = itens.reduce((soma, it) => soma + this.buscarProdutoPorCodigo(it.codigoBarras).getPrecoVenda() * it.qtdVenda, 0);
+            const totalArred = Math.round(total * 100) / 100;
+            const sorteio = aleatorio();
+            const idForma = sorteio < 0.3 ? 1 : sorteio < 0.62 ? 2 : sorteio < 0.82 ? 3 : 4;
+            let valorPago = totalArred;
+            if (idForma === 1) {
+                const notas = [5, 10, 20, 50, 100, 200];
+                valorPago = notas.find(n => n >= totalArred && aleatorio() < 0.7) ?? Math.ceil(totalArred);
+                if (valorPago < totalArred) valorPago = Math.ceil(totalArred);
+            }
+            const cliente = aleatorio() < 0.3 ? 1 + Math.floor(aleatorio() * this.clientes.length) : undefined;
+            this.registrarVenda(sessao.getIdSessao(), itens, [{ idForma, valorPago }], cliente, dataHora);
+            for (const it of itens) vendidoDesdeReposicao.set(it.codigoBarras, (vendidoDesdeReposicao.get(it.codigoBarras) ?? 0) + it.qtdVenda);
+        };
+
+        // Segundo operador de caixa, para comparar desempenho nos relatórios.
+        const operadoraPrincipal = this.buscarFuncionarioPorId(2);
+        const segundoOperador = new Funcionario(4, "DEMO-FUNC-04", "Operador Demo 2", "1234", "2025-09-01", this.buscarCargoPorId(2), [], "historico");
+        this.funcionarios.push(segundoOperador);
+
+        // Dono da loja: acima do gerente, com painel de resultados (sem salário: recebe pelo lucro).
+        const cargoDono = new Cargo(4, "Dono", 0, [ModuloSistema.CAIXA, ModuloSistema.ESTOQUE, ModuloSistema.COMPRAS, ModuloSistema.EQUIPE]);
+        this.cargos.push(cargoDono);
+        this.funcionarios.push(new Funcionario(5, "DEMO-FUNC-05", "Dono Demo", "1234", "2023-06-01", cargoDono, [], "historico"));
+
+        // Equipe da loja (pessoas fictícias com dados realistas; CPFs gerados com dígitos válidos).
+        const cargoFiscal = new Cargo(5, "Fiscal de Loja", 2600, [ModuloSistema.CAIXA, ModuloSistema.ESTOQUE]);
+        this.cargos.push(cargoFiscal);
+        const cargo = (id: number) => this.buscarCargoPorId(id);
+        const equipe: Array<[number, string, string, string, Cargo, string]> = [
+            [6, "385217490", "Roberto Almeida Nogueira", "2019-03-11", cargoDono, "(12) 99714-2280"],
+            [7, "412093786", "Patrícia Souza Lima", "2021-08-02", cargo(1), "(12) 99652-0417"],
+            [8, "297461835", "Juliana Ferreira Costa", "2023-02-13", cargo(2), "(12) 98820-3164"],
+            [9, "506318274", "Lucas Henrique Martins", "2024-05-06", cargo(2), "(12) 99107-5532"],
+            [10, "143879265", "Beatriz Oliveira Santos", "2025-01-20", cargo(2), "(12) 98245-6690"],
+            [11, "620754913", "Marcos Vinícius Pereira", "2022-10-03", cargo(3), "(12) 99383-7105"],
+            [12, "358906142", "Ana Clara Rodrigues", "2025-06-16", cargo(3), "(12) 98871-4429"],
+            [13, "471625038", "Rafael Gomes Ribeiro", "2024-09-09", cargoFiscal, "(12) 99536-8812"]
+        ];
+        for (const [id, base, nome, admissao, cargoFunc, telefone] of equipe) {
+            this.funcionarios.push(new Funcionario(id, this.cpfComDigitos(base), nome, "1234", admissao, cargoFunc, [telefone], "historico"));
+        }
+        const juliana = this.buscarFuncionarioPorId(8);
+        const operadores = [operadoraPrincipal, juliana, this.buscarFuncionarioPorId(9), segundoOperador, this.buscarFuncionarioPorId(10)];
+        const compradores = [3, 11, 12];
+
+        const clientes: Array<[string, string]> = [
+            ["Dona Cida Moreira", "(12) 3921-4410"], ["Sr. Antônio Batista", "(12) 3942-1187"], ["Fernanda Castro", "(12) 99120-7743"],
+            ["Paulo Roberto Dias", "(12) 98110-2265"], ["Luciana Prado", "(12) 99674-3018"], ["José Carlos Mendes", "(12) 3933-5521"]
+        ];
+        clientes.forEach(([nome, tel], i) => this.clientes.push(new Cliente(5 + i, nome, tel, this.cpfComDigitos(String(203948571 + i * 1117 * 13).slice(0, 9)), "historico")));
+
+        // Reposição semanal: o estoque compra de cada fornecedor o que está abaixo de 4x o mínimo.
+        const repor = (dia: number) => {
+            // Na última reposição a Distribuidora atrasou a entrega: sobram itens para repor hoje.
+            for (const fornecedor of this.fornecedores.filter(f => f.estaAtivo() && !(dia === 2 && f.getIdFornecedor() === 1))) {
+                const itens = this.produtos
+                    .filter(p => p.estaAtivo() && p.getFornecedores()[0] === fornecedor && !p.estaVencido())
+                    .map(p => {
+                        // Repõe o que vendeu desde a última compra, com folga de 50% e o estoque mínimo.
+                        const alvo = Math.max(p.getEstoqueMinimo() * 6, Math.round((vendidoDesdeReposicao.get(p.getCodigoBarras()) ?? 0) * 1.5) + p.getEstoqueMinimo());
+                        return { codigoBarras: p.getCodigoBarras(), qtdCompra: alvo - p.getQtdEstoque(), custoUnitario: p.getCustoProduto() };
+                    })
+                    .filter(i => i.qtdCompra > 0);
+                if (itens.length) this.registrarCompra(fornecedor.getIdFornecedor(), compradores[dia % compradores.length]!, itens, this.dataRelativa(dia, 7, 20));
+            }
+            vendidoDesdeReposicao.clear();
+        };
+        const caixa4 = new Caixa(4, 4, StatusCaixa.LIVRE);
+        this.caixas.push(caixa4);
+
+        // 29 dias anteriores: Caixas 2 e 4 abertos o dia todo, com fechamento conferido e alguns erros de gaveta.
+        const diferencas: Record<string, number> = { "26-2": -3.5, "19-4": 2.0, "12-2": -1.2, "9-4": -4.0, "4-2": -2.5, "2-4": 1.0 };
+        for (let dia = 29; dia >= 1; dia--) {
+            if (dia % 3 === 2) repor(dia);
+            const diaSemana = new Date(Date.now() - dia * 86400000).getDay();
+            const fimDeSemana = diaSemana === 0 || diaSemana === 6;
+            const turnos = [2, 4].map((idCaixa, k) => {
+                const responsavel = operadores[(dia + k * 2) % operadores.length]!;
+                this.funcionarioLogado = responsavel;
+                return { idCaixa, responsavel, sessao: this.abrirSessaoCaixa(idCaixa, responsavel.getIdFuncionario(), 150, this.dataRelativa(dia, 7, 50 + k * 5)) };
+            });
+            const vendasDia = 70 + Math.floor(aleatorio() * 20) + (fimDeSemana ? 22 : 0);
+            for (let v = 0; v < vendasDia; v++) {
+                const turno = turnos[v % 2]!;
+                this.funcionarioLogado = turno.responsavel;
+                const minutos = 8 * 60 + 5 + Math.floor((v / vendasDia) * 11.5 * 60) + Math.floor(aleatorio() * 8);
+                montarVenda(turno.sessao, this.dataRelativa(dia, Math.floor(minutos / 60), minutos % 60));
+            }
+            for (const turno of turnos) {
+                this.funcionarioLogado = turno.responsavel;
+                const esperado = turno.sessao.calcularSaldoEsperado();
+                this.fecharSessaoCaixa(turno.sessao.getIdSessao(), Math.round((esperado + (diferencas[`${dia}-${turno.idCaixa}`] ?? 0)) * 100) / 100, this.dataRelativa(dia, 20, 5));
+            }
+        }
+        this.funcionarioLogado = operadoraPrincipal;
+
+        // Vendas de hoje na sessão aberta do Caixa 1, sempre antes do horário atual.
+        const agora = new Date();
+        const minutosAgora = agora.getHours() * 60 + agora.getMinutes() - 10;
+        // A partir das 13h a Juliana abre o Caixa 2 para o movimento da tarde.
+        let sessaoTarde: SessaoCaixa | undefined;
+        for (let m = 8 * 60 + 10; m < minutosAgora && m < 21 * 60; m += 16 + Math.floor(aleatorio() * 18)) {
+            if (m >= 13 * 60 && !sessaoTarde) {
+                this.funcionarioLogado = juliana;
+                sessaoTarde = this.abrirSessaoCaixa(2, juliana.getIdFuncionario(), 120, this.dataRelativa(0, 12, 55));
+            }
+            const usarTarde = sessaoTarde && aleatorio() < 0.5;
+            this.funcionarioLogado = usarTarde ? juliana : operadoraPrincipal;
+            montarVenda(usarTarde ? sessaoTarde! : sessaoHoje, this.dataRelativa(0, Math.floor(m / 60), m % 60));
+        }
+        this.funcionarioLogado = operadoraPrincipal;
+        this.sessoesSelecionadas[String(sessaoHoje.getFuncionario().getIdFuncionario())] = sessaoHoje.getIdSessao();
+    }
+
     // ==================== PERSISTÊNCIA EM MEMÓRIA / LOCALSTORAGE ====================
 
     private salvarEstado(): void {
@@ -1080,6 +1441,7 @@ export class GerenciadorSistema {
         try {
             this.verificarConcorrencia();
             const payload = {
+                ...(this.demoAmpliada ? { versaoDemo: GerenciadorSistema.VERSAO_DEMO } : {}),
                 funcionarioAtivoId: this.funcionarioLogado?.getIdFuncionario(),
                 sessoesSelecionadas: { ...this.sessoesSelecionadas },
                 remocoes: this.listarRemocoes(),
@@ -1101,7 +1463,8 @@ export class GerenciadorSistema {
                     idCargo: f.getCargo().getIdCargo(),
                     autorizadoNoCaixa: f.temAutorizacaoCaixa(),
                     autorizacoesIndividuais: f.getAutorizacoesIndividuais(),
-                    telefones: f.getTelefones()
+                    telefones: f.getTelefones(),
+                    ...(f.getDesligamento() ? { desligamento: f.getDesligamento() } : {})
                 })),
                 fornecedores: this.fornecedores.map((f) => ({
                     idFornecedor: f.getIdFornecedor(),
@@ -1215,8 +1578,8 @@ export class GerenciadorSistema {
                 (c: any) => new Cargo(c.idCargo, c.nomeCargo, c.salarioBase, Object.prototype.hasOwnProperty.call(c, "permissoes") ? c.permissoes : Cargo.permissoesLegadas(c.nomeCargo))
             );
             this.funcionarios = dados.funcionarios.map(
-                (f: any) =>
-                    new Funcionario(
+                (f: any) => {
+                    const func = new Funcionario(
                         f.idFuncionario,
                         f.cpfFuncionario,
                         f.nomeFuncionario,
@@ -1227,9 +1590,12 @@ export class GerenciadorSistema {
                         "historico",
                         f.autorizadoNoCaixa ?? false,
                         Object.prototype.hasOwnProperty.call(f, "autorizacoesIndividuais") ? f.autorizacoesIndividuais : undefined
-                    )
+                    );
+                    func.restaurarDesligamento(f.desligamento);
+                    return func;
+                }
             );
-            this.funcionarioLogado = this.funcionarios.find(f => f.getIdFuncionario() === dados.funcionarioAtivoId) || this.funcionarios[0] || null;
+            this.funcionarioLogado = this.funcionarios.find(f => f.estaAtivo() && f.getIdFuncionario() === dados.funcionarioAtivoId) || this.funcionarios.find(f => f.estaAtivo()) || null;
             this.fornecedores = dados.fornecedores.map(
                 (f: any) =>
                     new Fornecedor(

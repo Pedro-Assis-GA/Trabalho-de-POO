@@ -89,29 +89,29 @@ test("cada tipo de funcionário recebe seu painel exclusivo e quadro nítido de 
         // 1. Gerente
         s.autenticarPorCredencial("DEMO-FUNC-01", "1234");
         assert.equal(tela.el("titulo-painel-topo").textContent, "Painel do Gerente");
-        assert.match(tela.el("painel-exclusivo-cargo").innerHTML, /Visão Executiva do Gerente/);
-        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Permitido · Gerente/);
+        assert.match(tela.el("painel-exclusivo-cargo").innerHTML, /Visão geral da loja/);
+        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Acesso total \(gerente\)/);
         assert.equal(tela.el("card-dashboard-alertas").hidden, false);
 
         // 2. Operador de Caixa
         s.autenticarPorCredencial("DEMO-FUNC-02", "1234");
         assert.equal(tela.el("titulo-painel-topo").textContent, "Painel do Operador de Caixa");
-        assert.match(tela.el("painel-exclusivo-cargo").innerHTML, /Painel Exclusivo — Operação de Caixa/);
-        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Permitido · Cargo/);
-        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Sem Acesso/);
+        assert.match(tela.el("painel-exclusivo-cargo").innerHTML, /Seu turno no caixa/);
+        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Liberado pelo cargo/);
+        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Sem acesso/);
         assert.equal(tela.el("card-dashboard-alertas").hidden, true);
 
         // 3. Auxiliar de Estoque
         s.autenticarPorCredencial("DEMO-FUNC-03", "1234");
         assert.equal(tela.el("titulo-painel-topo").textContent, "Painel do Estoquista");
-        assert.match(tela.el("painel-exclusivo-cargo").innerHTML, /Painel Exclusivo — Estoque &amp; Reposição|Painel Exclusivo — Estoque & Reposição/);
+        assert.match(tela.el("painel-exclusivo-cargo").innerHTML, /Tarefas do estoque/);
         assert.equal(tela.el("card-dashboard-alertas").hidden, false);
 
         // 4. Autorização individual concedida pelo gerente reflete imediatamente no quadro de permissões
         s.autenticarPorCredencial("DEMO-FUNC-01", "1234");
         s.alterarAutorizacao(3, ModuloSistema.CAIXA, true, "Cobertura temporária de caixa");
         s.autenticarPorCredencial("DEMO-FUNC-03", "1234");
-        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Permitido · Individual/);
+        assert.match(tela.el("painel-permissoes-usuario").innerHTML, /Liberação individual/);
         assert.equal(tela.el("nav-pdv").hidden, false);
     } finally {
         tela.destruir();

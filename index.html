@@ -3,883 +3,725 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gestão Comercial — Caixa, Estoque e Equipe (POO TypeScript)</title>
+    <title>gôndola: gestão para mercadinhos</title>
+    <meta name="description" content="gôndola: do caixa à prateleira, tudo no lugar. Sistema de gestão para mercadinhos e comércios de bairro." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 66 44'%3E%3Cpath d='M15 2h47a3 3 0 0 1 3 3v34a3 3 0 0 1-3 3H15L2 22z' fill='%23ffd23f'/%3E%3Ccircle cx='14' cy='22' r='3.4' fill='%230f3d2e'/%3E%3Ctext x='41' y='32' font-family='Arial' font-weight='900' font-size='30' text-anchor='middle' fill='%230f3d2e'%3Eg%3C/text%3E%3C/svg%3E" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="estilos.css" />
 </head>
 <body>
-    <!-- ==================== ABA / TELA DE LOGIN ==================== -->
-    <section id="tela-login" class="login-screen" hidden>
-        <div class="login-shell">
-            <div class="login-showcase">
-                <div>
-                    <div class="login-brand">
-                        <div class="login-logo">GC</div>
-                        <div>
-                            <h1>Gestão Comercial</h1>
-                            <small>Sistema Integrado · POO TypeScript</small>
-                        </div>
-                    </div>
-                    <div class="login-hero-copy" style="margin-top: 28px;">
-                        <h2>Acesso seguro por cargo e painel sob medida</h2>
-                        <p>Cada colaborador entra com seu CPF/identificador e senha, visualizando somente os módulos e ações autorizados para a sua função.</p>
-                    </div>
-                </div>
+    <!-- SVG sprite de ícones reutilizados -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="logo-gondola" viewBox="0 0 66 44"><path d="M15 2h47a3 3 0 0 1 3 3v34a3 3 0 0 1-3 3H15L2 22z" style="fill:var(--etiqueta);stroke:none"/><circle cx="14" cy="22" r="3.4" style="fill:var(--marca-fundo);stroke:none"/><text x="41" y="32.5" text-anchor="middle" style="fill:var(--marca-fundo);stroke:none;font-family:var(--fonte);font-weight:800;font-size:31px">g</text></symbol>
+        <symbol id="i-casa" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+        <symbol id="i-caixa" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M7 9V5h10v4M7 14h4M15 14h2"/></symbol>
+        <symbol id="i-pacote" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></symbol>
+        <symbol id="i-sacola" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></symbol>
+        <symbol id="i-grafico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15v3M11 11v7M15 7v11M19 12v6"/></symbol>
+        <symbol id="i-equipe" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+ <symbol id="i-moeda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></symbol>
+        <symbol id="i-trofeu" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
+        <symbol id="i-sair" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+        <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+        <symbol id="i-cadeado" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    </svg>
 
-                <div class="login-demo-list">
-                    <div class="login-demo-title">Contas de Demonstração (clique para preencher)</div>
-                    <button type="button" class="demo-profile-btn" data-demo-login="DEMO-FUNC-01" data-demo-pass="1234">
-                        <div class="demo-avatar">GD</div>
-                        <div>
-                            <strong>Gerente Demo</strong>
-                            <span>Gerente Geral · Acesso total (4 módulos + autorizações)</span>
-                        </div>
-                        <span class="demo-cred">DEMO-FUNC-01 · 1234</span>
-                    </button>
-                    <button type="button" class="demo-profile-btn" data-demo-login="DEMO-FUNC-02" data-demo-pass="1234">
-                        <div class="demo-avatar">OD</div>
-                        <div>
-                            <strong>Operadora Demo</strong>
-                            <span>Operador de Caixa · Exclusivo Frente de Caixa (PDV)</span>
-                        </div>
-                        <span class="demo-cred">DEMO-FUNC-02 · 1234</span>
-                    </button>
-                    <button type="button" class="demo-profile-btn" data-demo-login="DEMO-FUNC-03" data-demo-pass="1234">
-                        <div class="demo-avatar">ED</div>
-                        <div>
-                            <strong>Estoquista Demo</strong>
-                            <span>Auxiliar de Estoque · Estoque & Compras</span>
-                        </div>
-                        <span class="demo-cred">DEMO-FUNC-03 · 1234</span>
-                    </button>
-                </div>
+    <!-- ==================== LOGIN ==================== -->
+    <section id="tela-login" class="login" hidden>
+        <div class="login-marca-painel">
+            <div class="marca-gondola">
+                <svg class="marca-logo" aria-hidden="true"><use href="#logo-gondola"/></svg>
+                <span class="marca-nome">gôndola</span>
             </div>
-
-            <div class="login-form-pane">
-                <div class="login-form-header">
-                    <h2>Entrar no sistema</h2>
-                    <p>Use seu CPF (ou identificador demo) e sua senha de acesso.</p>
-                </div>
-
-                <form id="form-login">
-                    <div class="login-field">
-                        <label for="login-identificador">CPF ou Identificador do Funcionário</label>
-                        <input type="text" id="login-identificador" autocomplete="username" placeholder="Ex.: DEMO-FUNC-01 ou 000.000.000-00" required />
-                    </div>
-                    <div class="login-field">
-                        <label for="login-senha">Senha de Acesso</label>
-                        <div class="login-input-wrap">
-                            <input type="password" id="login-senha" autocomplete="current-password" placeholder="Digite sua senha" required />
-                            <button type="button" id="btn-toggle-senha-login" class="btn-toggle-pass">Mostrar</button>
-                        </div>
-                    </div>
-                    <p id="login-erro" class="login-error" role="alert" hidden></p>
-                    <button type="submit" id="btn-entrar-login" class="btn-login-submit">Entrar no meu painel</button>
-                </form>
-
-                <p class="login-footnote">
-                    Preview local com dados fictícios armazenados no navegador.<br />
-                    Novos funcionários cadastrados pelo Gerente também podem fazer login aqui usando CPF e senha.
-                </p>
+            <div class="marca-centro">
+                <p class="marca-slogan">Do caixa à prateleira, tudo no lugar.</p>
+                <p class="marca-descricao">Gestão para mercadinhos e comércios de bairro: vendas, estoque, compras e equipe no mesmo sistema.</p>
             </div>
+            <svg class="prateleira" viewBox="0 0 520 120" aria-hidden="true">
+                <line x1="0" y1="24" x2="520" y2="24"/>
+                <g transform="translate(70 24) rotate(-4)"><path class="fio" d="M0 0v10"/><g transform="translate(-34 10)"><path class="tag" d="M8 0h60a3 3 0 0 1 3 3v34a3 3 0 0 1-3 3H8L0 20z"/><circle class="furo" cx="9" cy="20" r="2.6"/><text x="42" y="27">4,99</text></g></g>
+                <g transform="translate(250 24) rotate(3)"><path class="fio" d="M0 0v14"/><g transform="translate(-34 14)"><path class="tag" d="M8 0h60a3 3 0 0 1 3 3v34a3 3 0 0 1-3 3H8L0 20z"/><circle class="furo" cx="9" cy="20" r="2.6"/><text x="42" y="27">12,90</text></g></g>
+                <g transform="translate(430 24) rotate(-2)"><path class="fio" d="M0 0v8"/><g transform="translate(-34 8)"><path class="tag" d="M8 0h60a3 3 0 0 1 3 3v34a3 3 0 0 1-3 3H8L0 20z"/><circle class="furo" cx="9" cy="20" r="2.6"/><text x="42" y="27">28,90</text></g></g>
+            </svg>
+        </div>
+
+        <div class="login-form-painel">
+            <form id="form-login" class="login-form">
+                <div class="login-form-cab">
+                    <h1>Entrar</h1>
+                    <p>Use seu CPF e a senha cadastrada pela gerência.</p>
+                </div>
+                <div class="campo">
+                    <label for="login-identificador">CPF ou identificador</label>
+                    <input type="text" id="login-identificador" autocomplete="username" placeholder="000.000.000-00" required />
+                </div>
+                <div class="campo">
+                    <label for="login-senha">Senha</label>
+                    <div class="campo-senha">
+                        <input type="password" id="login-senha" autocomplete="current-password" required />
+                        <button type="button" id="btn-toggle-senha-login" class="btn-texto">Mostrar</button>
+                    </div>
+                </div>
+                <p id="login-atualizacao" class="login-aviso-info" role="status" hidden>O sistema foi atualizado e os dados de demonstração deste navegador foram renovados. Os dados anteriores ficaram guardados como cópia.</p>
+                <p id="login-erro" class="login-erro" role="alert" hidden></p>
+                <button type="submit" id="btn-entrar-login" class="btn btn-primario btn-largo">Entrar</button>
+            </form>
+            <p class="login-rodape">gôndola 1.0 para Mercadinho Vila Nova</p>
         </div>
     </section>
 
-    <!-- ==================== APLICAÇÃO PRINCIPAL (APP SHELL) ==================== -->
-    <div id="app-shell">
-        <!-- FAIXA SUPERIOR DISCRETA -->
-        <div class="pn-strip">
-            <span><span class="status-dot"></span><b>Protótipo POO</b> · dados fictícios locais</span>
-            <span class="sp"></span>
-            <button type="button" id="btn-resetar-dados" class="btn btn-secondary btn-sm">Restaurar Dados Demo</button>
-        </div>
-
-        <!-- CABEÇALHO PRINCIPAL -->
-        <header class="pn-head">
-            <div class="pn-brand">
-                <div class="pn-logo">GC</div>
+    <!-- ==================== APLICAÇÃO ==================== -->
+    <div id="app-shell" class="app" data-perfil="COLABORADOR">
+        <aside class="lateral">
+            <div class="espaco">
+                <svg class="espaco-logo" aria-hidden="true"><use href="#logo-gondola"/></svg>
                 <div>
-                    <h1 id="titulo-painel-topo">Gestão Comercial</h1>
-                    <small id="subtitulo-painel-topo">Caixa, Estoque, Compras e Equipe</small>
+                    <div class="espaco-nome" id="titulo-painel-topo">Gestão Comercial</div>
+                    <div class="espaco-desc" id="subtitulo-painel-topo">Caixa, estoque e equipe</div>
                 </div>
             </div>
 
-            <div class="pn-meta">
-                <div>
-                    <div class="lbl">Perfil de Acesso</div>
-                    <div class="val" id="meta-perfil-acesso">—</div>
-                </div>
-                <div>
-                    <div class="lbl">Módulos Liberados</div>
-                    <div class="val" id="meta-modulos-ativos">—</div>
-                </div>
-                <div>
-                    <div class="lbl">Sessão de Caixa</div>
-                    <div class="val" id="meta-sessao-atual">—</div>
-                </div>
-            </div>
-
-            <!-- Mantido oculto apenas para compatibilidade com testes automatizados legados -->
-            <select id="select-operador-ativo" hidden aria-hidden="true"></select>
-
-            <div class="pn-user">
-                <div class="av" id="avatar-operador">--</div>
-                <div>
-                    <b id="nome-operador-logado">Operador</b>
-                    <small><span id="badge-cargo-operador" class="badge badge-info">Cargo</span></small>
-                </div>
-                <button type="button" id="btn-sair-sistema" class="btn btn-secondary btn-sm">Sair</button>
-            </div>
-        </header>
-
-        <!-- CORPO COM SIDEBAR + CONTEÚDO -->
-        <div class="pn-body">
-            <nav class="pn-nav" aria-label="Módulos do sistema">
-                <div class="nav-group-label">Meu Espaço</div>
-                <button type="button" class="nav-btn active" data-tab="dashboard">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-                    <span class="nav-label" id="nav-label-dashboard">Meu Painel</span>
-                </button>
-
-                <div class="nav-group-label">Módulos Autorizados</div>
-                <button type="button" class="nav-btn" data-tab="pdv">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>
-                    <span class="nav-label">Frente de Caixa (PDV)</span>
-                </button>
-                <button type="button" class="nav-btn" data-tab="estoque">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
-                    <span class="nav-label">Estoque & Produtos</span>
-                    <span id="nav-cnt-alertas" class="nav-cnt" hidden>0</span>
-                </button>
-                <button type="button" class="nav-btn" data-tab="compras">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
-                    <span class="nav-label">Compras & Fornecedores</span>
-                </button>
-                <button type="button" class="nav-btn" data-tab="equipe">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    <span class="nav-label">Equipe & Autorizações</span>
-                </button>
-
-                <div class="sidebar-access-box">
-                    <h4>Permissões da Conta</h4>
-                    <div id="sidebar-perm-pills" class="sidebar-perm-pills"></div>
-                </div>
+            <nav class="menu" aria-label="Seções">
+                <button type="button" class="nav-btn active" data-tab="dashboard"><svg><use href="#i-casa"/></svg><span id="nav-label-dashboard">Início</span></button>
+                <button type="button" class="nav-btn" data-tab="pdv"><svg><use href="#i-caixa"/></svg><span id="nav-label-pdv">Frente de caixa</span></button>
+                <button type="button" class="nav-btn" data-tab="estoque"><svg><use href="#i-pacote"/></svg><span id="nav-label-estoque">Estoque</span><span id="nav-cnt-alertas" class="nav-cnt" hidden>0</span></button>
+                <button type="button" class="nav-btn" data-tab="compras"><svg><use href="#i-sacola"/></svg><span id="nav-label-compras">Compras</span></button>
+                <button type="button" class="nav-btn" data-tab="lucro"><svg><use href="#i-moeda"/></svg><span>Lucratividade</span></button>
+                <button type="button" class="nav-btn" data-tab="desempenho"><svg><use href="#i-trofeu"/></svg><span>Desempenho</span></button>
+                <button type="button" class="nav-btn" data-tab="relatorios"><svg><use href="#i-grafico"/></svg><span>Relatórios</span></button>
+                <button type="button" class="nav-btn" data-tab="equipe"><svg><use href="#i-equipe"/></svg><span>Equipe</span></button>
             </nav>
 
-            <div class="pn-content">
-                <main class="main-container">
-                    <div id="aviso-persistencia" class="aviso-persistencia" role="alert" hidden></div>
+            <div class="lateral-loja"><span>Mercadinho Vila Nova</span><small>gôndola 1.0</small></div>
+            <div class="lateral-rodape">
+                <button type="button" class="usuario" data-abrir-drawer="drawer-conta" aria-label="Minha conta">
+                    <span class="avatar" id="avatar-operador">--</span>
+                    <span class="usuario-txt"><b id="nome-operador-logado">Operador</b><small id="badge-cargo-operador">Cargo</small></span>
+                </button>
+                <button type="button" id="btn-sair-sistema" class="btn-icone" title="Sair" aria-label="Sair"><svg><use href="#i-sair"/></svg></button>
+            </div>
+        </aside>
 
-                    <!-- ==================== ABA 1: PAINEL EXCLUSIVO DO PERFIL ==================== -->
-                    <section id="tab-dashboard" class="tab-section active">
-                        <div class="hello">
-                            <div>
-                                <h2 id="hello-titulo">Olá!</h2>
-                                <p id="hello-subtitulo">Resumo operacional do seu perfil</p>
-                            </div>
-                            <div class="status" id="hello-status-chips"></div>
+        <!-- Mantido oculto apenas para compatibilidade com testes automatizados -->
+        <select id="select-operador-ativo" hidden aria-hidden="true"></select>
+
+        <div class="principal">
+            <header class="topo">
+                <div>
+                    <h1 id="pagina-titulo">Início</h1>
+                    <p id="pagina-subtitulo"></p>
+                </div>
+                <div class="topo-dir">
+                    <span id="topo-contexto" class="topo-chip" hidden></span>
+                    <span id="relogio" class="relogio"></span>
+                </div>
+            </header>
+
+            <main class="conteudo">
+                <div id="aviso-persistencia" class="aviso aviso-erro" role="alert" hidden></div>
+
+                <!-- ============ INÍCIO (PAINEL DO PERFIL) ============ -->
+                <section id="tab-dashboard" class="tab-section active">
+                    <div id="painel-exclusivo-cargo"></div>
+
+                    <div id="card-dashboard-alertas" class="bloco">
+                        <div class="bloco-cab">
+                            <div><h2 id="titulo-alertas">Pendências do estoque</h2><p id="sub-alertas">Vencidos, vencendo em breve e itens abaixo do mínimo.</p></div>
+                        </div>
+                        <div class="tabela-rolagem">
+                            <table class="tabela">
+                                <thead><tr><th>Produto</th><th>Situação</th><th class="num">Saldo</th><th class="num">Mínimo</th><th class="acoes-col">O que fazer</th></tr></thead>
+                                <tbody id="tbody-alertas-estoque"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============ FRENTE DE CAIXA ============ -->
+                <section id="tab-pdv" class="tab-section">
+                    <p id="aviso-acesso-caixa" class="aviso" role="status" hidden></p>
+
+                    <div class="pdv-barra">
+                        <div class="segmentos" role="tablist" aria-label="Visões do caixa">
+                            <button type="button" class="segmento ativo" data-pdv-vista="vender">Vender</button>
+                            <button type="button" class="segmento" data-pdv-vista="caixas">Caixas e fechamentos</button>
+                            <button type="button" class="segmento" data-pdv-vista="historico">Vendas registradas</button>
+                        </div>
+                        <div class="pdv-sessao">
+                            <label for="pdv-sessao-id">Caixa desta venda</label>
+                            <select id="pdv-sessao-id"></select>
+                        </div>
+                        <div class="pdv-barra-acoes">
+                            <button type="button" class="btn btn-secundario" data-abrir-drawer="drawer-abrir-caixa">Abrir caixa</button>
+                            <button type="button" id="btn-abrir-fechamento" class="btn btn-secundario" data-abrir-drawer="drawer-fechamento">Fechar caixa</button>
+                        </div>
+                    </div>
+
+                    <div class="pdv-vista" data-vista="vender">
+                        <div id="pdv-vazio" class="estado-vazio" hidden>
+                            <svg><use href="#i-caixa"/></svg>
+                            <h2>Nenhum caixa aberto para você</h2>
+                            <p>Abra um caixa livre informando o fundo de troco da gaveta. Depois disso a tela de vendas aparece aqui.</p>
+                            <button type="button" class="btn btn-primario" data-abrir-drawer="drawer-abrir-caixa">Abrir caixa</button>
                         </div>
 
-                        <!-- QUADRO NÍTIDO DE PERMISSÕES DO FUNCIONÁRIO LOGADO -->
-                        <div class="secao-titulo" style="margin-top: 4px;">
-                            <h3>Suas Permissões de Acesso no Sistema</h3>
-                            <span id="perm-resumo-texto">Visão transparente do que seu cargo permite operar</span>
+                        <div id="pdv-operacao" class="pdv-grid">
+                            <div class="pdv-catalogo">
+                                <div class="pdv-busca">
+                                    <svg><use href="#i-busca"/></svg>
+                                    <input type="search" id="pdv-busca" placeholder="Bipe o código de barras ou digite o nome" autocomplete="off" aria-label="Buscar produto" />
+                                    <kbd title="Atalho para buscar">/</kbd>
+                                </div>
+                                <div id="pdv-categorias" class="chips" aria-label="Filtrar por categoria"></div>
+                                <div id="pdv-produtos" class="grade-produtos"></div>
+                                <form id="form-add-item-venda" hidden>
+                                    <select id="venda-produto-codigo" aria-label="Produto"></select>
+                                    <input type="number" id="venda-produto-qtd" step="1" min="1" value="1" aria-label="Quantidade" />
+                                    <button type="submit">Adicionar</button>
+                                </form>
+                            </div>
+
+                            <aside class="cupom" aria-label="Venda em andamento">
+                                <div class="cupom-papel">
+                                    <div class="cupom-cab">
+                                        <strong>Venda em andamento</strong>
+                                        <span id="cupom-caixa">—</span>
+                                    </div>
+                                    <div class="cupom-cliente">
+                                        <select id="venda-cliente-id" aria-label="Cliente"></select>
+                                        <button type="button" class="btn-texto" data-abrir-drawer="drawer-cliente">Novo cliente</button>
+                                    </div>
+                                    <div id="tbody-carrinho-venda" class="cupom-itens"></div>
+                                    <div class="cupom-total">
+                                        <span>Total</span>
+                                        <strong id="resumo-venda-total" class="etiqueta etiqueta-grande">R$ 0,00</strong>
+                                    </div>
+                                </div>
+
+                                <div class="cupom-pagamento">
+                                    <div class="rotulo-secao">Pagamento</div>
+                                    <div id="pdv-formas" class="formas"></div>
+                                    <form id="form-add-pagamento-venda" class="linha-pagamento">
+                                        <select id="venda-forma-pag" hidden aria-hidden="true"></select>
+                                        <div class="campo-moeda"><span>R$</span><input type="number" id="venda-valor-pag" step="0.01" min="0.01" required aria-label="Valor recebido" /></div>
+                                        <button type="submit" class="btn btn-secundario">Lançar</button>
+                                    </form>
+                                    <div id="pdv-notas-rapidas" class="notas-rapidas"></div>
+                                    <div id="tbody-pagamentos-venda" class="pagamentos-lista"></div>
+                                    <dl class="cupom-resumo">
+                                        <div><dt>Recebido</dt><dd id="resumo-venda-pago">R$ 0,00</dd></div>
+                                        <div><dt id="rotulo-falta">Falta</dt><dd id="resumo-venda-falta">R$ 0,00</dd></div>
+                                        <div class="troco"><dt>Troco</dt><dd id="resumo-venda-troco">R$ 0,00</dd></div>
+                                    </dl>
+                                    <p id="resumo-venda-aviso" class="cupom-aviso" role="status"></p>
+                                    <div class="cupom-acoes">
+                                        <button type="button" id="btn-limpar-venda" class="btn btn-secundario">Cancelar venda</button>
+                                        <button type="button" id="btn-finalizar-venda" class="btn btn-finalizar">Finalizar venda <kbd>F2</kbd></button>
+                                    </div>
+                                </div>
+                            </aside>
                         </div>
-                        <div id="painel-permissoes-usuario" class="perm-grid"></div>
+                    </div>
 
-                        <!-- KPIs PRINCIPAIS (ADAPTADOS AO PERFIL, MANTENDO IDs) -->
-                        <div class="kpi-grid">
-                            <div class="kpi-card kpi-hero">
-                                <div class="kpi-label" id="kpi-label-1">Total em Vendas</div>
-                                <div id="kpi-total-vendas" class="kpi-value">R$ 0,00</div>
-                                <div id="kpi-qtd-vendas" class="kpi-sub">0 vendas</div>
+                    <div class="pdv-vista" data-vista="caixas" hidden>
+                        <div class="grade-2">
+                            <div class="bloco">
+                                <div class="bloco-cab"><div><h2>Caixas da loja</h2><p>Situação de cada ponto de venda agora.</p></div></div>
+                                <div id="tbody-caixas" class="caixas-grade"></div>
+                                <div id="bloco-novo-caixa" class="bloco-rodape">
+                                    <form id="form-novo-caixa" class="linha-form">
+                                        <div class="campo"><label for="novo-caixa-numero">Cadastrar caixa nº</label><input type="number" id="novo-caixa-numero" min="1" step="1" required /></div>
+                                        <button type="submit" class="btn btn-secundario">Cadastrar caixa</button>
+                                    </form>
+                                </div>
                             </div>
-                            <div class="kpi-card">
-                                <div class="kpi-label" id="kpi-label-2">Dinheiro Esperado no Caixa</div>
-                                <div id="kpi-saldo-caixa" class="kpi-value">R$ 0,00</div>
-                                <div id="kpi-status-sessao" class="kpi-sub">Sessão</div>
-                            </div>
-                            <div class="kpi-card">
-                                <div class="kpi-label" id="kpi-label-3">Abaixo do Estoque Mínimo</div>
-                                <div id="kpi-estoque-critico" class="kpi-value">0</div>
-                                <div class="kpi-sub">Reposição recomendada</div>
-                            </div>
-                            <div class="kpi-card">
-                                <div class="kpi-label" id="kpi-label-4">Produtos Vencidos (ODS 11)</div>
-                                <div id="kpi-produtos-vencidos" class="kpi-value">0</div>
-                                <div class="kpi-sub">Prevenção de desperdício</div>
+                            <div class="bloco">
+                                <div class="bloco-cab"><div><h2>Último fechamento</h2><p>Conferência da gaveta no encerramento.</p></div></div>
+                                <div id="ultimo-fechamento" class="fechamento-card" role="status" hidden></div>
                             </div>
                         </div>
-
-                        <!-- BLOCO EXCLUSIVO DO PERFIL (GERENTE / CAIXA / ESTOQUISTA / PERSONALIZADO) -->
-                        <div id="painel-exclusivo-cargo"></div>
-
-                        <!-- ALERTAS DE ESTOQUE (VISÍVEL PARA GERENTE E ESTOQUISTA) -->
-                        <div id="card-dashboard-alertas" class="card">
-                            <h2>Alertas de Estoque Mínimo e Validade de Produtos</h2>
-                            <div class="table-wrapper">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Cód. Barras</th>
-                                            <th>Produto</th>
-                                            <th>Categoria</th>
-                                            <th>Qtd. Atual</th>
-                                            <th>Estoque Mín.</th>
-                                            <th>Situação</th>
-                                            <th>Ações</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="tbody-alertas-estoque"></tbody>
+                        <div class="bloco">
+                            <div class="bloco-cab"><div><h2>Sessões de caixa</h2><p>Aberturas e fechamentos com a diferença apurada.</p></div></div>
+                            <div class="tabela-rolagem">
+                                <table class="tabela">
+                                    <thead><tr><th>Sessão</th><th>Caixa</th><th>Responsável</th><th>Abertura</th><th>Fechamento</th><th class="num">Vendas</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Diferença</th></tr></thead>
+                                    <tbody id="tbody-sessoes"></tbody>
                                 </table>
                             </div>
                         </div>
+                    </div>
 
-                        <!-- MOVIMENTAÇÕES RECENTES (VISÍVEL PARA GERENTE E ESTOQUISTA) -->
-                        <div id="card-dashboard-movimentacoes" class="card">
-                            <h2>Últimas Movimentações de Estoque (Rastreabilidade)</h2>
-                            <div class="table-wrapper">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>ID</th>
-                                            <th>Data/Hora</th>
-                                            <th>Tipo</th>
-                                            <th>Produto</th>
-                                            <th>Quantidade</th>
-                                            <th>Funcionário Responsável</th>
-                                        </tr>
-                                    </thead>
+                    <div class="pdv-vista" data-vista="historico" hidden>
+                        <div class="bloco">
+                            <div class="bloco-cab"><div><h2>Vendas registradas</h2><p id="historico-vendas-sub">Mais recentes primeiro.</p></div></div>
+                            <div class="tabela-rolagem">
+                                <table class="tabela">
+                                    <thead><tr><th>Venda</th><th>Data/hora</th><th>Caixa</th><th>Sessão e operador</th><th>Cliente</th><th>Itens</th><th>Pagamentos</th><th class="num">Total</th></tr></thead>
+                                    <tbody id="tbody-historico-vendas"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ============ ESTOQUE ============ -->
+                <section id="tab-estoque" class="tab-section">
+                    <p id="aviso-acesso-estoque" class="aviso" role="status" hidden></p>
+                    <div class="barra-acoes">
+                        <div id="estoque-resumo" class="resumo-faixa"></div>
+                        <div class="barra-botoes">
+                            <button type="button" class="btn btn-secundario" data-abrir-drawer="drawer-validade">Corrigir validade</button>
+                            <button type="button" class="btn btn-secundario" data-abrir-drawer="drawer-categoria">Nova categoria</button>
+                            <button type="button" class="btn btn-secundario" data-abrir-drawer="drawer-movimentacao">Movimentar estoque</button>
+                            <button type="button" class="btn btn-primario" data-abrir-drawer="drawer-produto"><svg><use href="#i-mais"/></svg>Novo produto</button>
+                        </div>
+                    </div>
+
+                    <div class="bloco">
+                        <div class="subabas" data-grupo="estoque" role="tablist">
+                            <button type="button" class="subaba ativo" data-sub="catalogo">Catálogo</button>
+                            <button type="button" class="subaba" data-sub="movimentacoes">Movimentações</button>
+                            <button type="button" class="subaba" data-sub="correcoes">Correções de validade</button>
+                            <button type="button" class="subaba" data-sub="removidos">Removidos</button>
+                        </div>
+
+                        <div class="subpainel" data-grupo="estoque" data-sub="catalogo">
+                            <div class="filtros">
+                                <div class="campo campo-busca"><svg><use href="#i-busca"/></svg><input type="search" id="busca-produtos" placeholder="Nome, código ou categoria" aria-label="Buscar produto" /></div>
+                                <select id="filtro-produtos" aria-label="Situação">
+                                    <option value="todos">Todos os produtos</option>
+                                    <option value="baixo">Abaixo do mínimo</option>
+                                    <option value="avencer">Vencem em 7 dias</option>
+                                    <option value="vencido">Vencidos</option>
+                                </select>
+                                <p id="contador-produtos" class="contador" role="status"></p>
+                            </div>
+                            <div class="tabela-rolagem">
+                                <table class="tabela">
+                                    <thead><tr><th>Produto</th><th>Categoria</th><th class="num">Custo</th><th class="num">Preço</th><th class="num">Margem</th><th>Estoque</th><th>Validade</th><th>Fornecedores</th><th class="acoes-col">Ações</th></tr></thead>
+                                    <tbody id="tbody-lista-produtos"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="subpainel" data-grupo="estoque" data-sub="movimentacoes" hidden>
+                            <div id="card-dashboard-movimentacoes" class="tabela-rolagem">
+                                <table class="tabela">
+                                    <thead><tr><th>Nº</th><th>Data/hora</th><th>Tipo</th><th>Produto</th><th class="num">Qtd.</th><th>Responsável</th></tr></thead>
                                     <tbody id="tbody-ultimas-movimentacoes"></tbody>
                                 </table>
                             </div>
                         </div>
-
-                        <!-- MATRIZ COMPARATIVA DE PERMISSÕES POR CARGO -->
-                        <div class="card">
-                            <h2>Matriz de Acessos por Tipo de Funcionário</h2>
-                            <p>Comparação transparente das permissões padrão de cada cargo no aplicativo. O Gerente pode conceder liberações individuais extras na aba Equipe.</p>
-                            <div class="table-wrapper">
-                                <table class="perm">
-                                    <thead>
-                                        <tr>
-                                            <th>Funcionalidade / Módulo</th>
-                                            <th>Gerente</th>
-                                            <th>Operador de Caixa</th>
-                                            <th>Auxiliar de Estoque</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>Frente de Caixa (PDV) — abrir/fechar sessão e registrar vendas</td>
-                                            <td class="y">Sim (qualquer caixa)</td>
-                                            <td class="y">Sim (própria sessão)</td>
-                                            <td class="no">Não (só com autorização)</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Cadastrar clientes e receber pagamentos múltiplos</td>
-                                            <td class="y">Sim</td>
-                                            <td class="y">Sim</td>
-                                            <td class="no">Não</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Estoque & Produtos — cadastro, ajustes manuais e validade</td>
-                                            <td class="y">Sim</td>
-                                            <td class="no">Não</td>
-                                            <td class="y">Sim</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Compras & Fornecedores — notas de reposição</td>
-                                            <td class="y">Sim</td>
-                                            <td class="no">Não</td>
-                                            <td class="y">Sim</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Equipe — cadastrar cargos/funcionários e rastreabilidade</td>
-                                            <td class="y">Sim</td>
-                                            <td class="no">Não</td>
-                                            <td class="no">Não</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Conceder ou revogar autorizações individuais</td>
-                                            <td class="y">Exclusivo do Gerente</td>
-                                            <td class="no">Não</td>
-                                            <td class="no">Não</td>
-                                        </tr>
-                                    </tbody>
+                        <div class="subpainel" data-grupo="estoque" data-sub="correcoes" hidden>
+                            <div class="tabela-rolagem">
+                                <table class="tabela">
+                                    <thead><tr><th>Data/hora</th><th>Produto</th><th>Validade anterior</th><th>Nova validade</th><th>Motivo</th><th>Responsável</th></tr></thead>
+                                    <tbody id="tbody-correcoes-validade"></tbody>
                                 </table>
                             </div>
                         </div>
-                    </section>
-
-                    <!-- ==================== ABA 2: FRENTE DE CAIXA (PDV) ==================== -->
-                    <section id="tab-pdv" class="tab-section">
-                        <p id="aviso-acesso-caixa" class="aviso-persistencia" role="status" hidden></p>
-                        <div class="card">
-                            <h2>Caixas da empresa</h2>
-                            <form id="form-novo-caixa" class="form-grid">
-                                <div class="form-group"><label for="novo-caixa-numero">Número do novo caixa</label><input type="number" id="novo-caixa-numero" min="1" step="1" required /></div>
-                                <div class="form-group" style="justify-content: flex-end;"><button type="submit" class="btn btn-primary">Cadastrar Caixa</button></div>
-                            </form>
-                            <div class="table-wrapper"><table><thead><tr><th>Caixa</th><th>Situação</th></tr></thead><tbody id="tbody-caixas"></tbody></table></div>
-                        </div>
-
-                        <div class="card">
-                            <h2>Controle de Sessão de Caixa (Abertura e Fechamento)</h2>
-                            <p>Você pode abrir sessões em caixas diferentes. Escolha abaixo o caixa em que esta venda será registrada.</p>
-                            <div class="form-group"><label for="pdv-sessao-id">Caixa desta venda / sessão aberta</label><select id="pdv-sessao-id"></select></div>
-                            <div id="painel-abrir-sessao">
-                                <form id="form-abrir-sessao" class="form-grid">
-                                    <div class="form-group">
-                                        <label for="sessao-caixa-id">Abrir sessão em outro caixa disponível</label>
-                                        <select id="sessao-caixa-id" required></select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="sessao-valor-inicial">Valor Inicial de Troco (R$)</label>
-                                        <input type="number" id="sessao-valor-inicial" step="0.01" min="0" value="100.00" required />
-                                    </div>
-                                    <div class="form-group" style="justify-content: flex-end;">
-                                        <button type="submit" class="btn btn-primary">Abrir Sessão de Caixa</button>
-                                    </div>
-                                </form>
-                            </div>
-
-                            <div id="painel-sessao-ativa" style="display: none;">
-                                <p style="margin-bottom: 10px;"><strong id="info-sessao-atual"></strong> — Abertura: <span id="info-sessao-abertura"></span></p>
-                                <div class="resumo-financeiro">
-                                    <div class="resumo-item">
-                                        <span>Valor Inicial</span>
-                                        <strong id="info-sessao-inicial">R$ 0,00</strong>
-                                    </div>
-                                    <div class="resumo-item">
-                                        <span>Total de Vendas na Sessão</span>
-                                        <strong id="info-sessao-vendas">R$ 0,00</strong>
-                                    </div>
-                                    <div class="resumo-item">
-                                        <span>Dinheiro Físico Esperado</span>
-                                        <strong id="info-sessao-esperado">R$ 0,00</strong>
-                                    </div>
-                                    <div class="resumo-item"><span>Recebimentos Digitais</span><strong id="info-sessao-digital">R$ 0,00</strong></div>
-                                    <div class="resumo-item"><span>Saldo Consolidado (Inicial + Vendas)</span><strong id="info-sessao-consolidado">R$ 0,00</strong></div>
-                                    <div style="display: flex; gap: 8px; align-items: center;">
-                                        <input type="number" id="sessao-valor-conferido" aria-label="Dinheiro físico contado (opcional)" step="0.01" min="0" placeholder="Dinheiro contado (opcional)" style="padding: 8px 10px; border: 1.5px solid var(--line2); border-radius: 8px;" />
-                                        <button type="button" id="btn-fechar-sessao-atual" class="btn btn-danger">Fechar Caixa</button>
-                                    </div>
-                                </div>
+                        <div class="subpainel" data-grupo="estoque" data-sub="removidos" hidden>
+                            <div class="tabela-rolagem">
+                                <table class="tabela"><thead><tr><th>Produto</th><th>Data/hora</th><th>Responsável</th></tr></thead><tbody id="tbody-produtos-removidos"></tbody></table>
                             </div>
                         </div>
+                    </div>
+                </section>
 
-                        <div id="ultimo-fechamento" class="card" role="status" hidden></div>
-
-                        <div class="grid-equal">
-                            <div class="card">
-                                <h3>1. Itens da Venda (Itens_Venda)</h3>
-                                <form id="form-add-item-venda" class="form-grid">
-                                    <div class="form-group">
-                                        <label for="venda-produto-codigo">Produto</label>
-                                        <select id="venda-produto-codigo" required></select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="venda-produto-qtd">Quantidade</label>
-                                        <input type="number" id="venda-produto-qtd" step="1" min="1" value="1" required />
-                                    </div>
-                                    <div class="form-group" style="justify-content: flex-end;">
-                                        <button type="submit" class="btn btn-primary">+ Adicionar Item</button>
-                                    </div>
-                                </form>
-
-                                <div class="table-wrapper">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Produto</th>
-                                                <th>Qtd</th>
-                                                <th>Unitário</th>
-                                                <th>Subtotal</th>
-                                                <th>Ação</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbody-carrinho-venda"></tbody>
-                                    </table>
+                <!-- ============ COMPRAS ============ -->
+                <section id="tab-compras" class="tab-section">
+                    <p id="aviso-acesso-compras" class="aviso" role="status" hidden></p>
+                    <div class="grade-compras">
+                        <div class="coluna">
+                            <div class="bloco">
+                                <div class="bloco-cab">
+                                    <div><h2>Reposição sugerida</h2><p>Itens abaixo do mínimo, com quantidade para voltar ao dobro do mínimo.</p></div>
+                                    <button type="button" id="btn-sugestao-todas" class="btn btn-secundario">Usar sugestão na nota</button>
                                 </div>
+                                <div id="lista-sugestao-reposicao" class="lista-sugestao"></div>
                             </div>
 
-                            <div class="card">
-                                <h3>2. Cliente e Formas de Pagamento (Paga_Com)</h3>
-                                <div class="form-group">
-                                    <label for="venda-cliente-id">Cliente Identificado (Opcional)</label>
-                                    <select id="venda-cliente-id"></select>
-                                </div>
-
-                                <form id="form-add-pagamento-venda" class="form-grid">
-                                    <div class="form-group">
-                                        <label for="venda-forma-pag">Forma de Pagamento</label>
-                                        <select id="venda-forma-pag" required></select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="venda-valor-pag">Valor Pago (R$)</label>
-                                        <input type="number" id="venda-valor-pag" step="0.01" min="0.01" required />
-                                    </div>
-                                    <div class="form-group" style="justify-content: flex-end;">
-                                        <button type="submit" class="btn btn-baby">+ Adicionar Pagamento</button>
-                                    </div>
-                                </form>
-
-                                <div class="table-wrapper">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Forma de Pagamento</th>
-                                                <th>Valor Pago</th>
-                                                <th>Ação</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbody-pagamentos-venda"></tbody>
-                                    </table>
-                                </div>
-
-                                <div class="resumo-financeiro">
-                                    <div class="resumo-item">
-                                        <span>Valor Total da Venda</span>
-                                        <strong id="resumo-venda-total">R$ 0,00</strong>
-                                    </div>
-                                    <div class="resumo-item">
-                                        <span>Total Pago</span>
-                                        <strong id="resumo-venda-pago">R$ 0,00</strong>
-                                    </div>
-                                    <div class="resumo-item">
-                                        <span>Troco</span>
-                                        <strong id="resumo-venda-troco">R$ 0,00</strong>
-                                    </div>
-                                </div>
-
-                                <p id="resumo-venda-aviso" role="status"></p>
-                                <div style="display: flex; gap: 10px; justify-content: flex-end;">
-                                    <button type="button" id="btn-limpar-venda" class="btn btn-secondary">Limpar Venda</button>
-                                    <button type="button" id="btn-finalizar-venda" class="btn btn-success">Finalizar Venda</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid-2col">
-                            <div class="card">
-                                <h3>Cadastrar Novo Cliente</h3>
-                                <form id="form-novo-cliente">
-                                    <div class="form-group">
-                                        <label for="cli-nome">Nome do Cliente</label>
-                                        <input type="text" id="cli-nome" placeholder="Ex: João Silva" required />
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="cli-cpf">CPF</label>
-                                        <input type="text" id="cli-cpf" placeholder="000.000.000-00" required />
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="cli-telefone">Telefone</label>
-                                        <input type="text" id="cli-telefone" placeholder="(19) 99999-0000" required />
-                                    </div>
-                                    <button type="submit" class="btn btn-primary">Salvar Cliente</button>
-                                </form>
-                            </div>
-
-                            <div class="card">
-                                <h3>Histórico de Vendas Registradas</h3>
-                                <div class="table-wrapper">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>ID</th>
-                                                <th>Data/Hora</th>
-                                                <th>Caixa</th>
-                                                <th>Sessão / Operador</th>
-                                                <th>Cliente</th>
-                                                <th>Itens</th>
-                                                <th>Pagamentos</th>
-                                                <th>Total</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="tbody-historico-vendas"></tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    <!-- ==================== ABA 3: ESTOQUE E PRODUTOS ==================== -->
-                    <section id="tab-estoque" class="tab-section">
-                        <p id="aviso-acesso-estoque" class="aviso-persistencia" role="status" hidden></p>
-                        <div class="grid-equal">
-                            <div class="card">
-                                <h3>Cadastrar Novo Produto</h3>
-                                <form id="form-novo-produto">
-                                    <div class="form-grid">
-                                        <div class="form-group">
-                                            <label for="prod-codigo">Código de Barras (PK)</label>
-                                            <input type="text" id="prod-codigo" placeholder="7891000999000" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="prod-descricao">Descrição do Produto</label>
-                                            <input type="text" id="prod-descricao" placeholder="Café Torrado 500g" required />
-                                        </div>
-                                    </div>
-                                    <div class="form-grid">
-                                        <div class="form-group">
-                                            <label for="prod-custo">Custo (R$)</label>
-                                            <input type="number" id="prod-custo" step="0.01" min="0" value="12.00" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="prod-preco">Preço Venda (R$)</label>
-                                            <input type="number" id="prod-preco" step="0.01" min="0" value="18.90" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="prod-unidade">Unidade</label>
-                                            <input type="text" id="prod-unidade" value="UN" required />
-                                        </div>
-                                    </div>
-                                    <div class="form-grid">
-                                        <div class="form-group">
-                                            <label for="prod-estoque">Qtd. Estoque Inicial</label>
-                                            <input type="number" id="prod-estoque" step="1" min="0" value="20" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="prod-minimo">Estoque Mínimo</label>
-                                            <input type="number" id="prod-minimo" step="1" min="0" value="5" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="prod-validade">Data Validade (Opcional)</label>
-                                            <input type="date" id="prod-validade" />
-                                        </div>
-                                    </div>
-                                    <div class="form-grid">
-                                        <div class="form-group">
-                                            <label for="prod-categoria">Categoria</label>
-                                            <select id="prod-categoria" required></select>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="prod-fornecedor">Fornecedor Principal</label>
-                                            <select id="prod-fornecedor"></select>
-                                        </div>
-                                    </div>
-                                    <button type="submit" class="btn btn-primary">Cadastrar Produto</button>
-                                </form>
-                            </div>
-
-                            <div>
-                                <div class="card">
-                                    <h3>Movimentação / Ajuste Manual de Estoque</h3>
-                                    <form id="form-movimentacao-estoque">
-                                        <div class="form-group">
-                                            <label for="mov-produto-codigo">Produto</label>
-                                            <select id="mov-produto-codigo" required></select>
-                                        </div>
-                                        <div class="form-grid">
-                                            <div class="form-group">
-                                                <label for="mov-tipo">Tipo de Movimentação</label>
-                                                <select id="mov-tipo" required>
-                                                    <option value="ENTRADA">ENTRADA (Soma ao estoque)</option>
-                                                    <option value="SAIDA">SAIDA (Baixa por perda/avaria)</option>
-                                                    <option value="AJUSTE">AJUSTE (Define saldo exato)</option>
-                                                </select>
-                                            </div>
-                                            <div class="form-group">
-                                                <label for="mov-qtd">Quantidade</label>
-                                                <input type="number" id="mov-qtd" step="1" min="1" value="1" required />
-                                            </div>
-                                        </div>
-                                        <button type="submit" class="btn btn-baby">Registrar Movimentação</button>
-                                    </form>
-                                </div>
-
-                                <div class="card">
-                                    <h3>Nova Categoria de Produto</h3>
-                                    <form id="form-nova-categoria" class="form-grid">
-                                        <div class="form-group">
-                                            <label for="cat-nome">Nome da Categoria</label>
-                                            <input type="text" id="cat-nome" placeholder="Ex: Hortifruti" required />
-                                        </div>
-                                        <div class="form-group" style="justify-content: flex-end;">
-                                            <button type="submit" class="btn btn-primary">Adicionar Categoria</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="card">
-                            <h2>Corrigir validade cadastrada</h2>
-                            <p>Use para corrigir uma data informada por engano, conferindo a embalagem. Corrigir o cadastro não prolonga a validade real. Para produto realmente vencido, use <strong>Dar baixa</strong> nos alertas ou registre uma SAIDA no estoque.</p>
-                            <form id="form-corrigir-validade">
-                                <div class="form-grid">
-                                    <div class="form-group"><label for="correcao-validade-produto">Produto</label><select id="correcao-validade-produto" required></select></div>
-                                    <div class="form-group"><label for="correcao-validade-nova">Data correta na embalagem</label><input type="date" id="correcao-validade-nova" required /></div>
-                                </div>
-                                <p id="correcao-validade-atual" role="status"></p>
-                                <div class="form-group"><label for="correcao-validade-motivo">Motivo da correção</label><textarea id="correcao-validade-motivo" minlength="5" maxlength="500" rows="2" required placeholder="Ex.: data digitada incorretamente; conferida na embalagem"></textarea></div>
-                                <button type="submit" class="btn btn-primary">Salvar correção de validade</button>
-                            </form>
-                            <h3 style="margin-top: 20px;">Histórico de correções de validade</h3>
-                            <div class="table-wrapper"><table><thead><tr><th>Data/Hora</th><th>Produto</th><th>Validade anterior</th><th>Nova validade</th><th>Motivo</th><th>Responsável</th></tr></thead><tbody id="tbody-correcoes-validade"></tbody></table></div>
-                        </div>
-
-                        <div class="card">
-                            <h2>Catálogo Completo de Produtos no Estoque</h2>
-                            <div class="catalogo-filtros">
-                                <div class="form-group"><label for="busca-produtos">Buscar produto, código ou categoria</label><input type="search" id="busca-produtos" placeholder="Ex.: arroz, 789100 ou laticínios" /></div>
-                                <div class="form-group"><label for="filtro-produtos">Situação do estoque</label><select id="filtro-produtos"><option value="todos">Todos os produtos</option><option value="baixo">Estoque baixo</option><option value="vencido">Vencidos</option></select></div>
-                                <p id="contador-produtos" role="status"></p>
-                            </div>
-                            <div class="table-wrapper">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Cód. Barras</th>
-                                            <th>Descrição</th>
-                                            <th>Categoria</th>
-                                            <th>Custo</th>
-                                            <th>Preço Venda</th>
-                                            <th>Estoque / Status</th>
-                                            <th>Validade</th>
-                                            <th>Fornecedores (Fornece)</th>
-                                            <th>Ações</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="tbody-lista-produtos"></tbody>
-                                </table>
-                            </div>
-                            <h3 style="margin-top: 20px;">Produtos removidos do catálogo</h3>
-                            <div class="table-wrapper"><table><thead><tr><th>Produto</th><th>Data/Hora</th><th>Responsável</th></tr></thead><tbody id="tbody-produtos-removidos"></tbody></table></div>
-                        </div>
-                    </section>
-
-                    <!-- ==================== ABA 4: COMPRAS E FORNECEDORES ==================== -->
-                    <section id="tab-compras" class="tab-section">
-                        <p id="aviso-acesso-compras" class="aviso-persistencia" role="status" hidden></p>
-                        <div class="grid-equal">
-                            <div class="card">
-                                <h3>Registrar Compra de Fornecedor (Compra & Contem_Compra)</h3>
-                                <div class="form-group">
+                            <div class="bloco">
+                                <div class="bloco-cab"><div><h2>Nova nota de compra</h2><p>Ao concluir, o estoque e o custo dos produtos são atualizados.</p></div></div>
+                                <div class="campo">
                                     <label for="compra-fornecedor-id">Fornecedor</label>
                                     <select id="compra-fornecedor-id" required></select>
                                 </div>
-
-                                <form id="form-add-item-compra" class="form-grid">
-                                    <div class="form-group">
-                                        <label for="compra-produto-codigo">Produto</label>
-                                        <select id="compra-produto-codigo" required></select>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="compra-qtd">Qtd Comprada</label>
-                                        <input type="number" id="compra-qtd" step="1" min="1" value="10" required />
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="compra-custo">Custo Unit. (R$)</label>
-                                        <input type="number" id="compra-custo" step="0.01" min="0.01" value="5.00" required />
-                                    </div>
-                                    <div class="form-group" style="justify-content: flex-end;">
-                                        <button type="submit" class="btn btn-baby">+ Incluir Item</button>
-                                    </div>
+                                <form id="form-add-item-compra" class="linha-form linha-form-4">
+                                    <div class="campo"><label for="compra-produto-codigo">Produto</label><select id="compra-produto-codigo" required></select></div>
+                                    <div class="campo"><label for="compra-qtd">Quantidade</label><input type="number" id="compra-qtd" step="1" min="1" value="10" required /></div>
+                                    <div class="campo"><label for="compra-custo">Custo unitário</label><input type="number" id="compra-custo" step="0.01" min="0.01" value="5.00" required /></div>
+                                    <button type="submit" class="btn btn-secundario">Incluir item</button>
                                 </form>
-
-                                <div class="table-wrapper">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Produto</th>
-                                                <th>Qtd</th>
-                                                <th>Custo Unit.</th>
-                                                <th>Subtotal</th>
-                                                <th>Ação</th>
-                                            </tr>
-                                        </thead>
+                                <div class="tabela-rolagem">
+                                    <table class="tabela">
+                                        <thead><tr><th>Produto</th><th class="num">Qtd.</th><th class="num">Custo unit.</th><th class="num">Subtotal</th><th></th></tr></thead>
                                         <tbody id="tbody-itens-nova-compra"></tbody>
                                     </table>
                                 </div>
-
-                                <div class="resumo-financeiro">
-                                    <div class="resumo-item">
-                                        <span>Valor Total da Compra</span>
-                                        <strong id="resumo-compra-total">R$ 0,00</strong>
-                                    </div>
-                                    <button type="button" id="btn-finalizar-compra" class="btn btn-success">
-                                        Concluir Compra e Abastecer Estoque
-                                    </button>
+                                <div class="nota-rodape">
+                                    <div><span>Total da nota</span><strong id="resumo-compra-total" class="numero">R$ 0,00</strong></div>
+                                    <button type="button" id="btn-finalizar-compra" class="btn btn-primario">Concluir compra e dar entrada</button>
                                 </div>
                             </div>
+                        </div>
 
-                            <div class="card">
-                                <h3>Cadastrar Novo Fornecedor</h3>
-                                <form id="form-novo-fornecedor">
-                                    <div class="form-group">
-                                        <label for="forn-razao">Razão Social</label>
-                                        <input type="text" id="forn-razao" placeholder="Atacadão Cerealista Ltda" required />
-                                    </div>
-                                    <div class="form-grid">
-                                        <div class="form-group">
-                                            <label for="forn-cnpj">CNPJ</label>
-                                            <input type="text" id="forn-cnpj" placeholder="00.000.000/0001-00" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="forn-email">E-mail</label>
-                                            <input type="email" id="forn-email" placeholder="contato@fornecedor.com.br" required />
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="forn-telefones">Telefones (Telefone_Fornecedor — separe por vírgula)</label>
-                                        <input type="text" id="forn-telefones" placeholder="(11) 3333-4444, (11) 98888-7777" required />
-                                    </div>
-                                    <button type="submit" class="btn btn-primary">Salvar Fornecedor</button>
-                                </form>
-
-                                <h3 style="margin-top: 22px;">Fornecedores Cadastrados</h3>
-                                <div class="table-wrapper">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>ID</th>
-                                                <th>Razão Social</th>
-                                                <th>CNPJ</th>
-                                                <th>E-mail</th>
-                                                <th>Telefones</th>
-                                                <th>Ações</th>
-                                            </tr>
-                                        </thead>
+                        <div class="coluna">
+                            <div class="bloco">
+                                <div class="bloco-cab">
+                                    <div><h2>Fornecedores</h2><p>Cadastros ativos para novas compras.</p></div>
+                                    <button type="button" class="btn btn-secundario" data-abrir-drawer="drawer-fornecedor">Novo fornecedor</button>
+                                </div>
+                                <div class="tabela-rolagem">
+                                    <table class="tabela tabela-compacta">
+                                        <thead><tr><th>Fornecedor</th><th>Contato</th><th class="acoes-col"></th></tr></thead>
                                         <tbody id="tbody-lista-fornecedores"></tbody>
                                     </table>
                                 </div>
-                                <h3 style="margin-top: 20px;">Fornecedores removidos</h3>
-                                <div class="table-wrapper"><table><thead><tr><th>Fornecedor</th><th>Data/Hora</th><th>Responsável</th></tr></thead><tbody id="tbody-fornecedores-removidos"></tbody></table></div>
+                                <details class="detalhes">
+                                    <summary>Fornecedores removidos</summary>
+                                    <table class="tabela tabela-compacta"><thead><tr><th>Fornecedor</th><th>Data/hora</th><th>Responsável</th></tr></thead><tbody id="tbody-fornecedores-removidos"></tbody></table>
+                                </details>
                             </div>
                         </div>
+                    </div>
 
-                        <div class="card">
-                            <h2>Histórico de Compras de Reposição</h2>
-                            <div class="table-wrapper">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>ID Compra</th>
-                                            <th>Data/Hora</th>
-                                            <th>Fornecedor</th>
-                                            <th>Funcionário Responsável</th>
-                                            <th>Itens Adquiridos</th>
-                                            <th>Valor Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="tbody-historico-compras"></tbody>
-                                </table>
-                            </div>
+                    <div class="bloco">
+                        <div class="bloco-cab"><div><h2>Compras registradas</h2><p>Notas de reposição lançadas no sistema.</p></div></div>
+                        <div class="tabela-rolagem">
+                            <table class="tabela">
+                                <thead><tr><th>Nota</th><th>Data/hora</th><th>Fornecedor</th><th>Responsável</th><th>Itens</th><th class="num">Total</th></tr></thead>
+                                <tbody id="tbody-historico-compras"></tbody>
+                            </table>
                         </div>
-                    </section>
+                    </div>
+                </section>
 
-                    <!-- ==================== ABA 5: FUNCIONÁRIOS, CARGOS E RASTREABILIDADE ==================== -->
-                    <section id="tab-equipe" class="tab-section">
-                        <p id="aviso-acesso-equipe" class="aviso-persistencia" role="status" hidden></p>
-                        <div class="grid-equal">
-                            <div class="card">
-                                <h3>Cadastrar Novo Funcionário</h3>
-                                <form id="form-novo-funcionario">
-                                    <div class="form-grid">
-                                        <div class="form-group">
-                                            <label for="func-nome">Nome Completo</label>
-                                            <input type="text" id="func-nome" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="func-cpf">CPF</label>
-                                            <input type="text" id="func-cpf" placeholder="000.000.000-00" required />
-                                        </div>
-                                    </div>
-                                    <div class="form-grid">
-                                        <div class="form-group">
-                                            <label for="func-cargo">Cargo</label>
-                                            <select id="func-cargo" required></select>
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="func-admissao">Data de Admissão</label>
-                                            <input type="date" id="func-admissao" value="2026-11-09" required />
-                                        </div>
-                                        <div class="form-group">
-                                            <label for="func-senha">Senha de Acesso</label>
-                                            <input type="password" id="func-senha" required />
-                                        </div>
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="func-telefones">Telefones (Telefone_Funcionario — separe por vírgula)</label>
-                                        <input type="text" id="func-telefones" placeholder="(19) 99999-1111, (19) 3222-3333" required />
-                                    </div>
-                                    <button type="submit" class="btn btn-primary">Cadastrar Funcionário</button>
-                                </form>
-                            </div>
-
-                            <div class="card">
-                                <h3>Cadastrar Novo Cargo (ODS 8)</h3>
-                                <form id="form-novo-cargo">
-                                    <div class="form-group">
-                                        <label for="cargo-nome">Nome do Cargo</label>
-                                        <input type="text" id="cargo-nome" placeholder="Ex: Fiscal de Loja" required />
-                                    </div>
-                                    <div class="form-group">
-                                        <label for="cargo-salario">Salário Base (R$)</label>
-                                        <input type="number" id="cargo-salario" step="0.01" min="0" value="2500.00" required />
-                                    </div>
-                                    <fieldset class="permissoes-cargo"><legend>Módulos autorizados para este cargo</legend>
-                                        <label><input type="checkbox" name="cargo-permissoes" value="CAIXA" /> Caixa</label>
-                                        <label><input type="checkbox" name="cargo-permissoes" value="ESTOQUE" /> Estoque</label>
-                                        <label><input type="checkbox" name="cargo-permissoes" value="COMPRAS" /> Compras</label>
-                                        <label><input type="checkbox" name="cargo-permissoes" value="EQUIPE" /> Equipe (cadastros)</label>
-                                    </fieldset>
-                                    <p>Marque um ou mais módulos. Sem seleção, o cargo não autoriza operações. A gestão de autorizações individuais permanece com o gerente.</p>
-                                    <button type="submit" class="btn btn-primary">Salvar Cargo</button>
-                                </form>
-                            </div>
+                <!-- ============ LUCRATIVIDADE (DONO) ============ -->
+                <section id="tab-lucro" class="tab-section">
+                    <div class="barra-acoes">
+                        <div class="segmentos" data-grupo-periodo="dono" role="tablist" aria-label="Período">
+                            <button type="button" class="segmento" data-periodo-dono="hoje">Hoje</button>
+                            <button type="button" class="segmento" data-periodo-dono="7d">7 dias</button>
+                            <button type="button" class="segmento ativo" data-periodo-dono="30d">30 dias</button>
+                            <button type="button" class="segmento" data-periodo-dono="tudo">Tudo</button>
                         </div>
+                        <p class="dica">Lucro bruto = venda menos o custo atual das mercadorias.</p>
+                    </div>
+                    <div id="lucro-conteudo"></div>
+                </section>
 
-                        <div class="card">
-                            <h2>Autorizações por módulo</h2>
-                            <p>Como gerente, conceda ou revogue acesso individual ao módulo escolhido. As liberações são complementares às permissões herdadas do cargo.</p>
-                            <p id="aviso-autorizacao-caixa" role="status"></p>
-                            <form id="form-autorizacao-caixa" class="form-grid">
-                                <div class="form-group"><label for="autorizacao-caixa-modulo">Tipo de autorização / módulo</label><select id="autorizacao-caixa-modulo"><option value="CAIXA">Caixa</option><option value="ESTOQUE">Estoque</option><option value="COMPRAS">Compras</option><option value="EQUIPE">Equipe (cadastros)</option></select></div>
-                                <div class="form-group"><label for="autorizacao-caixa-funcionario">Funcionário sem permissão pelo cargo neste módulo</label><select id="autorizacao-caixa-funcionario" required></select></div>
-                                <div class="form-group"><label for="autorizacao-caixa-acao">Ação</label><select id="autorizacao-caixa-acao"><option value="conceder">Conceder autorização</option><option value="revogar">Revogar autorização</option></select></div>
-                                <div class="form-group"><label for="autorizacao-caixa-motivo">Motivo (5 a 500 caracteres)</label><input id="autorizacao-caixa-motivo" minlength="5" maxlength="500" required /></div>
-                                <div class="form-group" style="justify-content: flex-end;"><button id="btn-salvar-autorizacao-caixa" class="btn btn-primary" type="submit">Salvar autorização</button></div>
+                <!-- ============ DESEMPENHO DA EQUIPE (DONO) ============ -->
+                <section id="tab-desempenho" class="tab-section">
+                    <div class="barra-acoes">
+                        <div class="segmentos" data-grupo-periodo="dono" role="tablist" aria-label="Período">
+                            <button type="button" class="segmento" data-periodo-dono="hoje">Hoje</button>
+                            <button type="button" class="segmento" data-periodo-dono="7d">7 dias</button>
+                            <button type="button" class="segmento ativo" data-periodo-dono="30d">30 dias</button>
+                            <button type="button" class="segmento" data-periodo-dono="tudo">Tudo</button>
+                        </div>
+                    </div>
+                    <div id="desempenho-conteudo"></div>
+                </section>
+
+                <!-- ============ RELATÓRIOS (GERÊNCIA) ============ -->
+                <section id="tab-relatorios" class="tab-section">
+                    <div class="barra-acoes">
+                        <div class="segmentos" id="rel-periodos" role="tablist" aria-label="Período">
+                            <button type="button" class="segmento" data-periodo="hoje">Hoje</button>
+                            <button type="button" class="segmento ativo" data-periodo="7d">7 dias</button>
+                            <button type="button" class="segmento" data-periodo="30d">30 dias</button>
+                            <button type="button" class="segmento" data-periodo="tudo">Tudo</button>
+                        </div>
+                        <button type="button" id="btn-exportar-csv" class="btn btn-secundario">Exportar vendas (CSV)</button>
+                    </div>
+                    <div id="relatorio-conteudo"></div>
+                </section>
+
+                <!-- ============ EQUIPE ============ -->
+                <section id="tab-equipe" class="tab-section">
+                    <p id="aviso-acesso-equipe" class="aviso" role="status" hidden></p>
+                    <div class="barra-acoes">
+                        <div id="equipe-resumo" class="resumo-faixa"></div>
+                        <div class="barra-botoes">
+                            <button type="button" class="btn btn-secundario" data-abrir-drawer="drawer-cargo">Novo cargo</button>
+                            <button type="button" class="btn btn-primario" data-abrir-drawer="drawer-funcionario"><svg><use href="#i-mais"/></svg>Novo funcionário</button>
+                        </div>
+                    </div>
+
+                    <div class="bloco">
+                        <div class="bloco-cab"><div><h2>Quadro de funcionários</h2><p>Cargo, salário base e de onde vem cada acesso.</p></div></div>
+                        <div class="tabela-rolagem">
+                            <table class="tabela">
+                                <thead><tr><th>Funcionário</th><th>CPF</th><th>Cargo</th><th class="num">Salário base</th><th>Admissão</th><th>Acessos por módulo</th><th>Telefones</th><th class="acoes-col"></th></tr></thead>
+                                <tbody id="tbody-lista-funcionarios"></tbody>
+                            </table>
+                        </div>
+                        <details class="detalhes" id="bloco-desligados">
+                            <summary id="resumo-desligados">Funcionários desligados</summary>
+                            <p class="dica">O cadastro fica guardado: vendas, compras, sessões de caixa e movimentações continuam na rastreabilidade e nos relatórios.</p>
+                            <div class="tabela-rolagem"><table class="tabela tabela-compacta"><thead><tr><th>Funcionário</th><th>Cargo</th><th>Admissão</th><th>Desligamento</th><th>Motivo</th><th>Registrado por</th></tr></thead><tbody id="tbody-funcionarios-desligados"></tbody></table></div>
+                        </details>
+                    </div>
+
+                    <div class="grade-2">
+                        <div class="bloco">
+                            <div class="bloco-cab"><div><h2>Autorizações individuais</h2><p id="aviso-autorizacao-caixa" role="status"></p></div></div>
+                            <form id="form-autorizacao-caixa" class="form-pilha">
+                                <div class="linha-form">
+                                    <div class="campo"><label for="autorizacao-caixa-modulo">Módulo</label><select id="autorizacao-caixa-modulo"><option value="CAIXA">Caixa</option><option value="ESTOQUE">Estoque</option><option value="COMPRAS">Compras</option><option value="EQUIPE">Equipe (cadastros)</option></select></div>
+                                    <div class="campo"><label for="autorizacao-caixa-acao">Ação</label><select id="autorizacao-caixa-acao"><option value="conceder">Conceder</option><option value="revogar">Revogar</option></select></div>
+                                </div>
+                                <div class="campo"><label for="autorizacao-caixa-funcionario">Funcionário (sem acesso pelo cargo)</label><select id="autorizacao-caixa-funcionario" required></select></div>
+                                <div class="campo"><label for="autorizacao-caixa-motivo">Motivo</label><input id="autorizacao-caixa-motivo" minlength="5" maxlength="500" placeholder="Ex.: cobrir o caixa durante as férias da Ana" required /></div>
+                                <button id="btn-salvar-autorizacao-caixa" class="btn btn-primario" type="submit">Salvar autorização</button>
                             </form>
-                            <h3 style="margin-top: 20px;">Histórico de autorizações</h3>
-                            <div class="table-wrapper"><table><thead><tr><th>Data/Hora</th><th>Módulo</th><th>Funcionário</th><th>Alteração</th><th>Gerente responsável</th><th>Motivo</th></tr></thead><tbody id="tbody-autorizacoes-caixa"></tbody></table></div>
+                            <details class="detalhes">
+                                <summary>Histórico de autorizações</summary>
+                                <div class="tabela-rolagem"><table class="tabela tabela-compacta"><thead><tr><th>Data/hora</th><th>Módulo</th><th>Funcionário</th><th>Alteração</th><th>Gerente</th><th>Motivo</th></tr></thead><tbody id="tbody-autorizacoes-caixa"></tbody></table></div>
+                            </details>
                         </div>
 
-                        <div class="card">
-                            <h2>Quadro de Funcionários e Cargos</h2>
-                            <div class="table-wrapper">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th>ID</th>
-                                            <th>Nome</th>
-                                            <th>CPF</th>
-                                            <th>Cargo</th>
-                                            <th>Salário Base</th>
-                                            <th>Admissão</th>
-                                            <th>Acessos por módulo</th>
-                                            <th>Telefones</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="tbody-lista-funcionarios"></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="card">
-                            <h2>Auditoria e Rastreabilidade por Funcionário</h2>
-                            <div class="form-group" style="max-width: 420px;">
-                                <label for="select-rastreio-funcionario">Selecione o Funcionário para inspecionar operações:</label>
+                        <div class="bloco">
+                            <div class="bloco-cab"><div><h2>Rastreabilidade</h2><p>Tudo o que um funcionário registrou no sistema.</p></div></div>
+                            <div class="campo">
+                                <label for="select-rastreio-funcionario">Funcionário</label>
                                 <select id="select-rastreio-funcionario"></select>
                             </div>
                             <div id="painel-rastreabilidade-detalhes"></div>
                         </div>
-                    </section>
-                </main>
+                    </div>
+
+                    <div class="bloco">
+                        <div class="bloco-cab"><div><h2>Acessos padrão por cargo</h2><p>Liberações individuais complementam o cargo, sem substituí-lo.</p></div></div>
+                        <div class="tabela-rolagem">
+                            <table class="tabela matriz">
+                                <thead><tr><th>O que a pessoa pode fazer</th><th>Dono</th><th>Gerente</th><th>Operador de caixa</th><th>Auxiliar de estoque</th></tr></thead>
+                                <tbody>
+                                    <tr><td>Abrir e fechar caixa, registrar vendas</td><td class="sim">Pode, mas não usa no dia a dia</td><td class="sim">Qualquer caixa</td><td class="sim">Só a própria sessão</td><td class="nao">Com autorização</td></tr>
+                                    <tr><td>Cadastrar clientes e receber em várias formas</td><td class="sim">Pode</td><td class="sim">Sim</td><td class="sim">Sim</td><td class="nao">Não</td></tr>
+                                    <tr><td>Produtos, ajustes de estoque e validade</td><td class="sim">Pode</td><td class="sim">Sim</td><td class="nao">Não</td><td class="sim">Sim</td></tr>
+                                    <tr><td>Compras e fornecedores</td><td class="sim">Pode</td><td class="sim">Sim</td><td class="nao">Não</td><td class="sim">Sim</td></tr>
+                                    <tr><td>Lucro, margem e desempenho da equipe</td><td class="sim">Exclusivo</td><td class="nao">Não</td><td class="nao">Não</td><td class="nao">Não</td></tr>
+                                    <tr><td>Relatórios gerenciais</td><td class="sim">Sim, com lucro e folha</td><td class="sim">Sim</td><td class="nao">Não</td><td class="nao">Não</td></tr>
+                                    <tr><td>Cargos, funcionários e autorizações</td><td class="sim">Sim, inclusive gerentes</td><td class="sim">Sim, exceto gerentes</td><td class="nao">Não</td><td class="nao">Não</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- ==================== GAVETAS (FORMULÁRIOS) ==================== -->
+        <div id="drawer-fundo" class="drawer-fundo" hidden></div>
+
+        <aside id="drawer-abrir-caixa" class="drawer" hidden aria-labelledby="t-abrir-caixa">
+            <div class="drawer-cab"><h2 id="t-abrir-caixa">Abrir caixa</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div id="painel-abrir-sessao" class="drawer-corpo">
+                <p class="drawer-intro">Conte o dinheiro da gaveta antes de começar. Esse valor é o fundo de troco e entra na conferência do fechamento.</p>
+                <form id="form-abrir-sessao" class="form-pilha">
+                    <div class="campo"><label for="sessao-caixa-id">Caixa livre</label><select id="sessao-caixa-id" required></select></div>
+                    <div class="campo"><label for="sessao-valor-inicial">Fundo de troco</label><div class="campo-moeda"><span>R$</span><input type="number" id="sessao-valor-inicial" step="0.01" min="0" value="150.00" required /></div></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Abrir caixa</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-fechamento" class="drawer" hidden aria-labelledby="t-fechamento">
+            <div class="drawer-cab"><h2 id="t-fechamento">Fechar caixa</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <div id="painel-sessao-ativa">
+                    <p class="drawer-intro"><strong id="info-sessao-atual"></strong><br />Aberto em <span id="info-sessao-abertura"></span></p>
+                    <dl class="lista-valores">
+                        <div><dt>Fundo de troco</dt><dd id="info-sessao-inicial">R$ 0,00</dd></div>
+                        <div><dt>Vendas da sessão</dt><dd id="info-sessao-vendas">R$ 0,00</dd></div>
+                        <div><dt>Recebido em PIX e cartões</dt><dd id="info-sessao-digital">R$ 0,00</dd></div>
+                        <div><dt>Total consolidado</dt><dd id="info-sessao-consolidado">R$ 0,00</dd></div>
+                    </dl>
+                    <div id="fechamento-formas" class="barras-h"></div>
+                    <div class="destaque-gaveta">
+                        <span>Dinheiro que deve estar na gaveta</span>
+                        <strong id="info-sessao-esperado" class="numero">R$ 0,00</strong>
+                    </div>
+                    <div class="campo">
+                        <label for="sessao-valor-conferido">Dinheiro contado na gaveta (opcional)</label>
+                        <div class="campo-moeda"><span>R$</span><input type="number" id="sessao-valor-conferido" step="0.01" min="0" placeholder="0,00" /></div>
+                    </div>
+                    <p id="fechamento-diferenca" class="diferenca" role="status"></p>
+                    <button type="button" id="btn-fechar-sessao-atual" class="btn btn-perigo btn-largo">Fechar caixa</button>
+                </div>
+            </div>
+        </aside>
+
+        <aside id="drawer-cliente" class="drawer" hidden aria-labelledby="t-cliente">
+            <div class="drawer-cab"><h2 id="t-cliente">Novo cliente</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <form id="form-novo-cliente" class="form-pilha">
+                    <div class="campo"><label for="cli-nome">Nome</label><input type="text" id="cli-nome" required /></div>
+                    <div class="campo"><div class="rotulo-linha"><label for="cli-cpf">CPF</label><button type="button" class="btn-texto btn-mini" data-gerar-doc="cli-cpf">Usar CPF de teste</button></div><input type="text" id="cli-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-documento="CPF" required /><p id="cli-cpf-dica" class="dica-doc" aria-live="polite"></p></div>
+                    <div class="campo"><label for="cli-telefone">Telefone</label><input type="text" id="cli-telefone" placeholder="(12) 99999-0000" required /></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Salvar cliente</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-produto" class="drawer" hidden aria-labelledby="t-produto">
+            <div class="drawer-cab"><h2 id="t-produto">Novo produto</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <form id="form-novo-produto" class="form-pilha">
+                    <div class="campo"><label for="prod-descricao">Descrição</label><input type="text" id="prod-descricao" placeholder="Café torrado 500g" required /></div>
+                    <div class="campo"><label for="prod-codigo">Código de barras</label><input type="text" id="prod-codigo" placeholder="7891000999000" required /></div>
+                    <div class="linha-form">
+                        <div class="campo"><label for="prod-custo">Custo</label><input type="number" id="prod-custo" step="0.01" min="0" value="12.00" required /></div>
+                        <div class="campo"><label for="prod-preco">Preço de venda</label><input type="number" id="prod-preco" step="0.01" min="0" value="18.90" required /></div>
+                        <div class="campo"><label for="prod-unidade">Unidade</label><input type="text" id="prod-unidade" value="UN" required /></div>
+                    </div>
+                    <p id="prod-margem" class="dica"></p>
+                    <div class="linha-form">
+                        <div class="campo"><label for="prod-estoque">Estoque inicial</label><input type="number" id="prod-estoque" step="1" min="0" value="20" required /></div>
+                        <div class="campo"><label for="prod-minimo">Estoque mínimo</label><input type="number" id="prod-minimo" step="1" min="0" value="5" required /></div>
+                    </div>
+                    <div class="campo"><label for="prod-validade">Validade (deixe vazio se não perecível)</label><input type="date" id="prod-validade" /></div>
+                    <div class="campo"><label for="prod-categoria">Categoria</label><select id="prod-categoria" required></select></div>
+                    <div class="campo"><label for="prod-fornecedor">Fornecedor principal</label><select id="prod-fornecedor"></select></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Cadastrar produto</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-movimentacao" class="drawer" hidden aria-labelledby="t-mov">
+            <div class="drawer-cab"><h2 id="t-mov">Movimentar estoque</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <p class="drawer-intro">Use para perdas, avarias, baixa de vencidos ou contagem de inventário. Compras entram pela aba Compras.</p>
+                <form id="form-movimentacao-estoque" class="form-pilha">
+                    <div class="campo"><label for="mov-produto-codigo">Produto</label><select id="mov-produto-codigo" required></select></div>
+                    <div class="campo"><label for="mov-tipo">Tipo</label>
+                        <select id="mov-tipo" required>
+                            <option value="ENTRADA">Entrada: soma ao saldo</option>
+                            <option value="SAIDA">Saída: perda, avaria ou vencido</option>
+                            <option value="AJUSTE">Ajuste: define o saldo contado</option>
+                        </select>
+                    </div>
+                    <div class="campo"><label for="mov-qtd">Quantidade</label><input type="number" id="mov-qtd" step="1" min="0" value="1" required /></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Registrar movimentação</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-categoria" class="drawer" hidden aria-labelledby="t-cat">
+            <div class="drawer-cab"><h2 id="t-cat">Nova categoria</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <form id="form-nova-categoria" class="form-pilha">
+                    <div class="campo"><label for="cat-nome">Nome da categoria</label><input type="text" id="cat-nome" placeholder="Ex.: Congelados" required /></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Adicionar categoria</button>
+                </form>
+                <div id="lista-categorias" class="chips chips-estaticos"></div>
+            </div>
+        </aside>
+
+        <aside id="drawer-validade" class="drawer" hidden aria-labelledby="t-val">
+            <div class="drawer-cab"><h2 id="t-val">Corrigir validade</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <p class="drawer-intro">Para datas digitadas errado. Confira a embalagem. Corrigir o cadastro não prolonga a validade real: produto vencido de verdade sai por <b>Dar baixa</b>.</p>
+                <form id="form-corrigir-validade" class="form-pilha">
+                    <div class="campo"><label for="correcao-validade-produto">Produto</label><select id="correcao-validade-produto" required></select></div>
+                    <p id="correcao-validade-atual" class="dica" role="status"></p>
+                    <div class="campo"><label for="correcao-validade-nova">Data correta na embalagem</label><input type="date" id="correcao-validade-nova" required /></div>
+                    <div class="campo"><label for="correcao-validade-motivo">Motivo</label><textarea id="correcao-validade-motivo" minlength="5" maxlength="500" rows="3" required placeholder="Ex.: data digitada errada; conferida na embalagem"></textarea></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Salvar correção</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-fornecedor" class="drawer" hidden aria-labelledby="t-forn">
+            <div class="drawer-cab"><h2 id="t-forn">Novo fornecedor</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <form id="form-novo-fornecedor" class="form-pilha">
+                    <div class="campo"><label for="forn-razao">Razão social</label><input type="text" id="forn-razao" required /></div>
+                    <div class="campo"><div class="rotulo-linha"><label for="forn-cnpj">CNPJ</label><button type="button" class="btn-texto btn-mini" data-gerar-doc="forn-cnpj">Usar CNPJ de teste</button></div><input type="text" id="forn-cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" data-documento="CNPJ" required /><p id="forn-cnpj-dica" class="dica-doc" aria-live="polite"></p></div>
+                    <div class="campo"><label for="forn-email">E-mail</label><input type="email" id="forn-email" required /></div>
+                    <div class="campo"><label for="forn-telefones">Telefones (opcional, separe por vírgula)</label><input type="text" id="forn-telefones" placeholder="(12) 3333-4444, (12) 98888-7777" /></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Salvar fornecedor</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-funcionario" class="drawer" hidden aria-labelledby="t-func">
+            <div class="drawer-cab"><h2 id="t-func">Novo funcionário</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <form id="form-novo-funcionario" class="form-pilha">
+                    <div class="campo"><label for="func-nome">Nome completo</label><input type="text" id="func-nome" required /></div>
+                    <div class="campo"><div class="rotulo-linha"><label for="func-cpf">CPF</label><button type="button" class="btn-texto btn-mini" data-gerar-doc="func-cpf">Usar CPF de teste</button></div><input type="text" id="func-cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" data-documento="CPF" required /><p id="func-cpf-dica" class="dica-doc" aria-live="polite"></p></div>
+                    <div class="campo"><label for="func-cargo">Cargo</label><select id="func-cargo" required></select></div>
+                    <div class="linha-form">
+                        <div class="campo"><label for="func-admissao">Admissão</label><input type="date" id="func-admissao" value="2026-11-09" required /></div>
+                        <div class="campo"><label for="func-senha">Senha de acesso</label><input type="password" id="func-senha" required /></div>
+                    </div>
+                    <div class="campo"><label for="func-telefones">Telefones (separe por vírgula)</label><input type="text" id="func-telefones" placeholder="(12) 99999-1111" required /></div>
+                    <button type="submit" class="btn btn-primario btn-largo">Cadastrar funcionário</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-cargo" class="drawer" hidden aria-labelledby="t-cargo">
+            <div class="drawer-cab"><h2 id="t-cargo">Novo cargo</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <form id="form-novo-cargo" class="form-pilha">
+                    <div class="campo"><label for="cargo-nome">Nome do cargo</label><input type="text" id="cargo-nome" placeholder="Ex.: Fiscal de loja" required /></div>
+                    <div class="campo"><label for="cargo-salario">Salário base</label><div class="campo-moeda"><span>R$</span><input type="number" id="cargo-salario" step="0.01" min="0" value="2500.00" required /></div></div>
+                    <fieldset class="checks"><legend>O cargo pode operar</legend>
+                        <label><input type="checkbox" name="cargo-permissoes" value="CAIXA" /> Caixa</label>
+                        <label><input type="checkbox" name="cargo-permissoes" value="ESTOQUE" /> Estoque</label>
+                        <label><input type="checkbox" name="cargo-permissoes" value="COMPRAS" /> Compras</label>
+                        <label><input type="checkbox" name="cargo-permissoes" value="EQUIPE" /> Equipe (cadastros)</label>
+                    </fieldset>
+                    <p class="dica">Sem nenhuma marcação, o cargo só vê a página inicial. Autorizações individuais continuam com a gerência.</p>
+                    <button type="submit" class="btn btn-primario btn-largo">Salvar cargo</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-demissao" class="drawer" hidden aria-labelledby="t-demissao">
+            <div class="drawer-cab"><h2 id="t-demissao">Demitir funcionário</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <div id="demissao-resumo" class="conta-cab"></div>
+                <div class="aviso">O acesso é bloqueado na hora. O cadastro, as vendas, compras e movimentações dessa pessoa continuam no histórico. A readmissão não é possível nesta versão.</div>
+                <form id="form-demissao" class="form-pilha">
+                    <input type="hidden" id="demissao-funcionario-id" />
+                    <div class="campo"><label for="demissao-data">Data do desligamento</label><input type="date" id="demissao-data" required /></div>
+                    <div class="campo"><label for="demissao-motivo">Motivo</label><textarea id="demissao-motivo" rows="3" minlength="5" maxlength="500" required placeholder="Ex.: pedido de demissão; término do contrato de experiência"></textarea></div>
+                    <button type="submit" id="btn-confirmar-demissao" class="btn btn-perigo btn-largo">Confirmar demissão</button>
+                </form>
+            </div>
+        </aside>
+
+        <aside id="drawer-conta" class="drawer" hidden aria-labelledby="t-conta">
+            <div class="drawer-cab"><h2 id="t-conta">Minha conta</h2><button type="button" class="btn-icone" data-fechar-drawer aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+            <div class="drawer-corpo">
+                <div id="conta-cabecalho" class="conta-cab"></div>
+                <h3 class="drawer-sub">O que você pode fazer</h3>
+                <p id="perm-resumo-texto" class="dica"></p>
+                <div id="painel-permissoes-usuario" class="permissoes"></div>
+                <div class="conta-demo">
+                    <h3 class="drawer-sub">Dados de demonstração</h3>
+                    <p class="dica">Volta ao estado inicial: uma semana de vendas, produtos e fechamentos de exemplo. Os dados atuais deste navegador são substituídos.</p>
+                    <button type="button" id="btn-resetar-dados" class="btn btn-secundario">Restaurar demonstração</button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ==================== COMPROVANTE ==================== -->
+        <div id="modal-recibo" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="t-recibo">
+            <div class="modal-caixa">
+                <div id="recibo-conteudo" class="recibo"></div>
+                <div class="modal-acoes">
+                    <button type="button" id="btn-imprimir-recibo" class="btn btn-secundario">Imprimir comprovante</button>
+                    <button type="button" id="btn-nova-venda" class="btn btn-primario">Nova venda</button>
+                </div>
             </div>
         </div>
     </div>
